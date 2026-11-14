@@ -1,0 +1,152 @@
+/* ==========================================================================
+   Merchant Dashboard Styling
+   ========================================================================== */
+
+/* Quick Action Banner Strip */
+.quick-action-strip {
+  background: linear-gradient(135deg, var(--color-primary) 0%, #1B3B5F 100%);
+  color: #FFFFFF;
+  border-radius: var(--radius-lg);
+  padding: var(--space-4) var(--space-5);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  box-shadow: var(--shadow-sm);
+  width: 100%;
+  max-width: 100%;
+}
+
+.quick-action-info {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+  flex: 1;
+}
+
+.quick-action-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-md);
+  background-color: rgba(13, 148, 136, 0.25);
+  border: 1px solid rgba(94, 234, 212, 0.35);
+  color: #5EEAD4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.quick-action-buttons {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+/* Chart Container Sizing (Prevents Chart.js canvas from overflowing grid on mobile) */
+.chart-canvas-wrapper {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  height: 290px;
+  overflow: hidden;
+}
+
+.chart-canvas-wrapper canvas {
+  max-width: 100% !important;
+}
+
+.chart-canvas-wrapper.chart-sm {
+  height: 245px;
+}
+
+/* Attention Customer List Items */
+.attention-list {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.attention-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+  transition: background-color var(--transition-fast);
+  width: 100%;
+}
+
+.attention-item:last-child {
+  border-bottom: none;
+}
+
+.attention-item:hover {
+  background-color: var(--color-surface-muted);
+}
+
+.attention-customer-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+  width: 100%;
+}
+
+.attention-customer-name {
+  font-size: var(--text-sm);
+  font-weight: var(--font-semibold);
+  color: var(--color-text-heading);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.attention-customer-sub {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  word-break: break-word;
+}
+
+.attention-metrics {
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.attention-amount {
+  font-size: var(--text-sm);
+  font-weight: var(--font-bold);
+  color: var(--color-text-heading);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom Date Filter Popover */
+.custom-date-inputs {
+  display: none;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.custom-date-inputs.visible {
+  display: inline-flex;
+}
+
+.custom-date-inputs input[type="date"] {
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  background-color: var(--color-surface);
+}

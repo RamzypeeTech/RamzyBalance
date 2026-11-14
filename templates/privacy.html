@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Privacy Policy describing how RamzyBalance handles account, business, customer, and transaction information." />
+  <title>Privacy Policy — RamzyBalance</title>
+  <link rel="stylesheet" href="{% static 'css/variables.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/main.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/components.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/responsive.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/pages/legal.css' %}" />
+  <script src="{% static 'js/app.js' %}" defer></script>
+</head>
+<body class="auth-page-body legal-page-body" data-page="legal">
+  <div class="page-loading-overlay" id="page-loading-overlay" role="status" aria-live="polite">
+    <span class="page-loading-spinner" aria-hidden="true"></span>
+    <span class="page-loading-label">Loading…</span>
+  </div>
+  <header class="legal-topbar">
+    <a class="legal-brand" href="{% url 'index' %}">RamzyBalance</a>
+    <nav class="legal-nav" aria-label="Legal pages">
+      <a href="{% url 'terms' %}">Terms</a>
+      <a href="{% url 'privacy' %}" aria-current="page">Privacy</a>
+      <a href="{% url 'login' %}">Sign in</a>
+    </nav>
+  </header>
+  <main class="legal-document">
+    <h1>Privacy Policy</h1>
+    <p class="legal-updated">Effective date: 14 November 2026</p>
+    <p>This policy explains how RamzyBalance handles information when you use its bookkeeping and customer credit management service. We aim to handle personal information transparently and in accordance with applicable data protection law, including the <a href="https://ndpc.gov.ng/wp-content/uploads/2024/03/Nigeria_Data_Protection_Act_2023.pdf" target="_blank" rel="noopener noreferrer">Nigeria Data Protection Act 2023</a>.</p>
+
+    <h2>1. Information handled</h2>
+    <ul>
+      <li><strong>Account and organisation details:</strong> names, email addresses, passwords in protected form, business name, phone, address, country, currency, and settings.</li>
+      <li><strong>Business records:</strong> customer names and contact details, credit limits and terms, invoices, goods, transactions, payment references, staff accounts, and audit details you enter.</li>
+      <li><strong>Technical and session information:</strong> sign-in/session cookies, security and error logs, and basic browser/request data needed to operate and protect the service.</li>
+    </ul>
+    <p>Please do not enter bank card details, government identifiers, health information, or other sensitive data unless a feature specifically requests it and you are authorised to provide it.</p>
+
+    <h2>2. Why information is used</h2>
+    <p>We use information to create and secure accounts, provide bookkeeping and reporting features, save and retrieve business records, manage subscriptions, respond to support requests, prevent misuse, meet legal obligations, and maintain the service. We send account emails such as welcome and password-reset messages. If a business enables customer reminder emails, we use the customer contact and invoice data supplied by that business to send payment reminders on its behalf; we send a payment thank-you email when the business records full settlement.</p>
+
+    <h2>3. Roles and responsibility for customer data</h2>
+    <p>The merchant decides which customer and staff records to enter and how to use them. Depending on the activity and applicable law, the merchant may act as controller of its customer records and RamzyBalance may process those records to provide the service. RamzyBalance may separately control account, security, support, and service-operation information. Merchants should give their customers any notices required before entering their information or asking RamzyBalance to send them email.</p>
+
+    <h2>4. Legal grounds</h2>
+    <p>Where required, information is handled on grounds such as providing the service you request, legitimate interests in securing and improving the service, compliance with legal obligations, or consent where consent is required. Where processing relies on consent, you may withdraw it, subject to any lawful reason to retain or continue using the information.</p>
+
+    <h2>5. Sharing and service providers</h2>
+    <p>We do not sell personal information. Information may be made available to authorised staff in the relevant organisation, hosting and infrastructure providers, email delivery providers, payment providers when a payment feature is used, and professional or public authorities where needed to operate the service, comply with law, or protect rights and safety. Providers should receive only information needed for their service. Some providers may process information in other countries; applicable safeguards will be used where required.</p>
+
+    <h2>6. Retention and security</h2>
+    <p>We retain information while an account is active and for as long as reasonably needed for the purposes above, including accounting, legal, dispute-resolution, security, and backup requirements. Retention periods depend on the type of record and applicable obligations. We use access controls and technical and organisational safeguards intended to protect information, but no online service can guarantee absolute security.</p>
+
+    <h2>7. Cookies and external resources</h2>
+    <p>The service uses cookies to maintain sign-in sessions and remember whether this browser should open the sign-in or registration page. The site also loads some libraries and fonts from external providers, which may receive basic technical request information when your browser retrieves those resources. Your browser settings can control cookies, but blocking session cookies may prevent sign-in from working.</p>
+
+    <h2>8. Your privacy choices and rights</h2>
+    <p>Subject to applicable law, you may ask to access, correct, delete, restrict, or receive certain personal information, object to certain processing, or withdraw consent where consent is the basis. If your information is part of a merchant’s ledger, contact that merchant first; we may need to refer the request to the organisation that controls the record. To make a privacy request to RamzyBalance, use <a href="https://wa.me/2349138972386" target="_blank" rel="noopener noreferrer">WhatsApp +234 913 897 2386</a>. You may also lodge a complaint with the <a href="https://ndpc.gov.ng/" target="_blank" rel="noopener noreferrer">Nigeria Data Protection Commission</a>.</p>
+
+    <h2>9. Children</h2>
+    <p>RamzyBalance is a business service and is not intended for children. Do not create an account for a child or enter children’s personal information unless you have a lawful basis and authority to do so.</p>
+
+    <h2>10. Changes and contact</h2>
+    <p>We may update this policy as the service or applicable requirements change. The effective date at the top will be revised when that happens. For questions, concerns, or reports, contact RamzyBalance on <a href="https://wa.me/2349138972386" target="_blank" rel="noopener noreferrer">WhatsApp at +234 913 897 2386</a>.</p>
+  </main>
+  <footer class="legal-bottom">
+    <span>© 2026 RamzyBalance</span>
+    <span><a href="{% url 'terms' %}">Terms &amp; Conditions</a> · <a href="{% url 'login' %}">Sign in</a></span>
+  </footer>
+</body>
+</html>

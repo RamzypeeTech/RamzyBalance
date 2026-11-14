@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Organization Settings — RamzyBalance Multi-Tenant Credit Engine</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'assets/icons/favicon.svg' %}" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{% static 'css/variables.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/main.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/layout.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/components.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/pages/ledger.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/responsive.css' %}" />
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+</head>
+<body data-page="settings">
+  <div class="page-loading-overlay" id="page-loading-overlay" role="status" aria-live="polite">
+    <span class="page-loading-spinner" aria-hidden="true"></span>
+    <span class="page-loading-label">Loading your workspace…</span>
+  </div>
+  <div class="app-shell">
+    <aside class="app-sidebar" id="app-sidebar"></aside>
+
+    <div class="app-main">
+      <header class="app-topbar" id="app-topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" id="mobile-drawer-open-btn" aria-label="Open Navigation Menu">
+            <svg class="hamburger-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="page-container">
+        <!-- Page Header -->
+        <div class="page-header">
+          <div class="page-header-info">
+            <div class="page-breadcrumb">
+              <a href="dashboard.html">Overview</a>
+              <span>/</span>
+              <span class="font-semibold text-primary">Organization Settings</span>
+            </div>
+            <h1 class="page-title">Organization &amp; Ledger Governance Settings</h1>
+            <p class="page-subtitle">
+              Configure your merchant business profile, default currency, credit warning thresholds, security policies, and alert channels.
+            </p>
+          </div>
+        </div>
+
+        <form id="organization-settings-form" class="settings-layout" novalidate>
+          <!-- Left Settings Navigation -->
+          <nav class="settings-SideNav" aria-label="Settings Categories">
+            <button type="button" class="settings-nav-btn active" data-settings-tab="profile">
+              <i data-lucide="building-2"></i>
+              <span>Business Profile</span>
+            </button>
+            <button type="button" class="settings-nav-btn" data-settings-tab="financial">
+              <i data-lucide="coins"></i>
+              <span>Financial Settings</span>
+            </button>
+            <button type="button" class="settings-nav-btn" data-settings-tab="credit">
+              <i data-lucide="shield-alert"></i>
+              <span>Credit Settings</span>
+            </button>
+            <button type="button" class="settings-nav-btn" data-settings-tab="security">
+              <i data-lucide="lock"></i>
+              <span>Security Settings</span>
+            </button>
+            <button type="button" class="settings-nav-btn" data-settings-tab="notifications">
+              <i data-lucide="bell-ring"></i>
+              <span>Notification Settings</span>
+            </button>
+            <button type="button" class="settings-nav-btn" data-settings-tab="subscription">
+              <i data-lucide="credit-card"></i>
+              <span>Subscription &amp; Billing</span>
+            </button>
+          </nav>
+
+          <!-- Right Settings Content Panels -->
+          <div class="card">
+            <!-- 1. Business Profile Panel -->
+            <div class="card-body settings-panel-section" id="settings-panel-profile">
+              <h2 class="card-title mb-1">Business Profile</h2>
+              <p class="text-xs text-secondary mb-6">Public merchant details displayed on official invoices, payment receipts, and customer statements.</p>
+
+              <div class="flex items-center gap-4 mb-6" style="background:var(--color-surface-muted); padding:16px; border-radius:var(--radius-md); border:1px solid var(--color-border);">
+                <div class="customer-large-avatar" id="set-org-avatar-preview">AW</div>
+                <div>
+                  <div class="font-semibold text-sm">Organization Brand Logo</div>
+                  <div class="text-xs text-secondary mb-2">Appears on printed wholesale invoices and customer payment receipts (PNG/SVG max 2MB)</div>
+                  <label class="btn btn-sm btn-secondary" style="cursor:pointer;">
+                    <i data-lucide="upload"></i> Upload New Logo
+                    <input type="file" id="set-logo-input" accept="image/*" style="display:none;" />
+                  </label>
+                </div>
+              </div>
+
+              <div class="form-grid mb-4">
+                <div class="form-group">
+                  <label for="set-business-name" class="form-label">Business Name <span class="required-star">*</span></label>
+                  <input type="text" id="set-business-name" class="form-control" required />
+                </div>
+
+                <div class="form-group">
+                  <label for="set-business-type" class="form-label">Business Category</label>
+                  <input type="text" id="set-business-type" class="form-control" />
+                </div>
+
+                <div class="form-group form-col-full">
+                  <label for="set-address" class="form-label">Business / Warehouse Address <span class="required-star">*</span></label>
+                  <input type="text" id="set-address" class="form-control" required />
+                </div>
+
+                <div class="form-group">
+                  <label for="set-phone" class="form-label">Business Phone <span class="required-star">*</span></label>
+                  <input type="tel" id="set-phone" class="form-control" required />
+                </div>
+
+                <div class="form-group">
+                  <label for="set-email" class="form-label">Accounts Email <span class="required-star">*</span></label>
+                  <input type="email" id="set-email" class="form-control" required />
+                </div>
+
+                <div class="form-group form-col-full">
+                  <label for="set-tax-id" class="form-label">Corporate Registration / Tax Identification Number</label>
+                  <input type="text" id="set-tax-id" class="form-control" />
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. Financial Settings Panel -->
+            <div class="card-body settings-panel-section hidden" id="settings-panel-financial">
+              <h2 class="card-title mb-1">Financial &amp; Invoice Settings</h2>
+              <p class="text-xs text-secondary mb-6">Configure default reporting currency, Net credit terms, payment methods, and document prefixes.</p>
+
+              <div class="form-grid mb-4">
+                <div class="form-group">
+                  <label for="set-currency" class="form-label">Default Ledger Currency</label>
+                  <select id="set-currency" class="form-select">
+                    <option value="NGN">NGN — Nigerian Naira (₦)</option>
+                    <option value="KES">KES — Kenyan Shilling (KSh)</option>
+                    <option value="USD">USD — US Dollar ($)</option>
+                    <option value="GHS">GHS — Ghanaian Cedi (GH₵)</option>
+                    <option value="ZAR">ZAR — South African Rand (R)</option>
+                    <option value="GBP">GBP — British Pound (£)</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label for="set-default-terms" class="form-label">Default Customer Credit Terms (Days)</label>
+                  <select id="set-default-terms" class="form-select">
+                    <option value="7">Net 7 Days</option>
+                    <option value="14">Net 14 Days</option>
+                    <option value="30">Net 30 Days</option>
+                    <option value="60">Net 60 Days</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label for="set-invoice-prefix" class="form-label">Invoice Number Prefix</label>
+                  <input type="text" id="set-invoice-prefix" class="form-control tabular-nums" />
+                </div>
+
+                <div class="form-group">
+                  <label for="set-receipt-prefix" class="form-label">Payment Receipt Prefix</label>
+                  <input type="text" id="set-receipt-prefix" class="form-control tabular-nums" />
+                </div>
+
+                <div class="form-group form-col-full">
+                  <span class="form-label">Accepted Payment Methods</span>
+                  <div class="flex flex-wrap gap-4 mt-1" style="background:var(--color-surface-muted); padding:12px; border-radius:var(--radius-md); border:1px solid var(--color-border);">
+                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" id="set-method-bank" value="Bank Transfer" checked /> Bank Transfer</label>
+                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" id="set-method-pos" value="POS" checked /> POS Terminal</label>
+                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" id="set-method-cash" value="Cash" checked /> Cash Deposit</label>
+                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" id="set-method-other" value="Other" checked /> Mobile Money / Cheque (Other)</label>
+                  </div>
+                </div>
+
+                <div class="form-group form-col-full">
+                  <label for="set-invoice-footer" class="form-label">Standard Invoice Footer &amp; Bank Settlement Terms</label>
+                  <textarea id="set-invoice-footer" class="form-textarea"></textarea>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. Credit Settings Panel -->
+            <div class="card-body settings-panel-section hidden" id="settings-panel-credit">
+              <h2 class="card-title mb-1">Credit Rules &amp; Exposure Thresholds</h2>
+              <p class="text-xs text-secondary mb-6">Control automatic warnings and hard blocks when cashiers record credit sales.</p>
+
+              <div class="form-grid mb-6">
+                <div class="form-group">
+                  <label for="set-default-limit" class="form-label">Default New Customer Credit Limit</label>
+                  <input type="number" id="set-default-limit" class="form-control tabular-nums" min="0" step="1000" />
+                </div>
+
+                <div class="form-group">
+                  <label for="set-grace-days" class="form-label">Overdue Grace Period (Days Past Due Date)</label>
+                  <input type="number" id="set-grace-days" class="form-control tabular-nums" min="0" max="30" />
+                </div>
+
+                <div class="form-group form-col-full">
+                  <div class="form-label">
+                    <label for="set-warning-threshold">Credit Warning Threshold (% of Approved Limit)</label>
+                    <span id="set-warning-threshold-val" class="badge badge-warning">80%</span>
+                  </div>
+                  <input type="range" id="set-warning-threshold" min="50" max="95" step="5" value="80" style="width:100%; accent-color:var(--color-warning);" />
+                  <span class="form-hint">Customers exceeding this utilization percentage trigger an amber warning on the Credit Sales desk.</span>
+                </div>
+              </div>
+
+              <div style="background:var(--color-surface-muted); padding:16px; border-radius:var(--radius-md); border:1px solid var(--color-border);">
+                <label class="toggle-switch">
+                  <input type="checkbox" id="set-block-on-exceed" checked />
+                  <span class="toggle-slider"></span>
+                  <div>
+                    <div class="font-semibold text-sm">Hard Block Credit Sales Exceeding Customer Limit</div>
+                    <div class="text-xs text-secondary">Prevent cashiers from submitting any credit sale that pushes outstanding debt above the approved credit limit.</div>
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <!-- 4. Security Settings Panel -->
+            <div class="card-body settings-panel-section hidden" id="settings-panel-security">
+              <h2 class="card-title mb-1">Security, Audit &amp; Session Governance</h2>
+              <p class="text-xs text-secondary mb-6">Configure session timeouts, ledger adjustment requirements, and role security.</p>
+
+              <div class="form-grid mb-6">
+                <div class="form-group">
+                  <label for="set-session-timeout" class="form-label">Cashier Workstation Idle Session Timeout (Minutes)</label>
+                  <select id="set-session-timeout" class="form-select">
+                    <option value="15">15 Minutes</option>
+                    <option value="30" selected>30 Minutes</option>
+                    <option value="60">60 Minutes</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <span class="form-label">Role &amp; Permission Management</span>
+                  <a href="staff.html" class="btn btn-secondary w-full">
+                    <i data-lucide="shield"></i> Open Role Permission Matrix &rarr;
+                  </a>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-4">
+                <div style="background:var(--color-surface-muted); padding:14px 16px; border-radius:var(--radius-md); border:1px solid var(--color-border);">
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="set-require-reversal-reason" checked />
+                    <span class="toggle-slider"></span>
+                    <div>
+                      <div class="font-semibold text-sm">Require Mandatory Audit Reason for Ledger Adjustments</div>
+                      <div class="text-xs text-secondary">Enforce written explanation and original transaction reference before any reversal is posted.</div>
+                    </div>
+                  </label>
+                </div>
+
+                <div style="background:var(--color-surface-muted); padding:14px 16px; border-radius:var(--radius-md); border:1px solid var(--color-border);">
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="set-2fa-admin" checked />
+                    <span class="toggle-slider"></span>
+                    <div>
+                      <div class="font-semibold text-sm">Two-Factor Authentication Preference for Owners &amp; Admins</div>
+                      <div class="text-xs text-secondary">This preference is saved. OTP challenges are not active until an authentication provider is configured.</div>
+                    </div>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- 5. Notification Settings Panel -->
+            <div class="card-body settings-panel-section hidden" id="settings-panel-notifications">
+              <h2 class="card-title mb-1">Notification &amp; Alert Channels</h2>
+              <p class="text-xs text-secondary mb-6">Choose which financial events trigger automated email, SMS, and in-app alerts.</p>
+
+              <div class="flex flex-col gap-4">
+                <div style="background:var(--color-surface-muted); padding:14px 16px; border-radius:var(--radius-md); border:1px solid var(--color-border);">
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="set-notif-email" checked />
+                    <span class="toggle-slider"></span>
+                    <div>
+                      <div class="font-semibold text-sm">Customer Payment Reminder Emails</div>
+                      <div class="text-xs text-secondary">Email customers a balance summary every 7 days from when each invoice was recorded, while it remains unpaid. Messages show whether each invoice is due or overdue and stop after it is paid. A customer email address is required.</div>
+                    </div>
+                  </label>
+                </div>
+
+                <div style="background:var(--color-surface-muted); padding:14px 16px; border-radius:var(--radius-md); border:1px solid var(--color-border);">
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="set-notif-sms" checked />
+                    <span class="toggle-slider"></span>
+                    <div>
+                      <div class="font-semibold text-sm">Instant Payment Receipt Alerts</div>
+                      <div class="text-xs text-secondary">Preference is saved; SMS delivery requires an SMS provider that is not configured yet.</div>
+                    </div>
+                  </label>
+                </div>
+
+                <div style="background:var(--color-surface-muted); padding:14px 16px; border-radius:var(--radius-md); border:1px solid var(--color-border);">
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="set-notif-credit" checked />
+                    <span class="toggle-slider"></span>
+                    <div>
+                      <div class="font-semibold text-sm">Credit Threshold &amp; Limit Exceeded Alerts</div>
+                      <div class="text-xs text-secondary">Alert Sales Managers when a customer crosses the credit warning threshold.</div>
+                    </div>
+                  </label>
+                </div>
+
+                <div style="background:var(--color-surface-muted); padding:14px 16px; border-radius:var(--radius-md); border:1px solid var(--color-border);">
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="set-notif-digest" checked />
+                    <span class="toggle-slider"></span>
+                    <div>
+                      <div class="font-semibold text-sm">End-of-Day Executive Cashflow &amp; Receivables Digest</div>
+                      <div class="text-xs text-secondary">Preference is saved; daily delivery requires a scheduled notification service that is not configured yet.</div>
+                    </div>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- 6. Subscription Management Panel -->
+            <div class="card-body settings-panel-section hidden" id="settings-panel-subscription">
+              <h2 class="card-title mb-1">Subscription Management &amp; SaaS Billing</h2>
+              <p class="text-xs text-secondary mb-6">View your active plan, manage customer capacity, and update payment methods.</p>
+
+              <div id="settings-subscription-content"></div>
+            </div>
+
+            <div class="card-footer">
+              <span class="text-xs text-secondary">Changes apply immediately to the active wholesale organization tenant.</span>
+              <button type="submit" class="btn btn-primary">
+                <i data-lucide="save"></i> Save Organization Settings
+              </button>
+            </div>
+          </div>
+        </form>
+      </main>
+
+      <footer class="app-footer" id="app-footer"></footer>
+    </div>
+  </div>
+
+  <script src="{% static 'js/utils.js' %}" defer></script>
+  <script src="{% static 'js/mock-data.js' %}" defer></script>
+  <script src="{% static 'js/api.js' %}" defer></script>
+  <script src="{% static 'js/components/modals.js' %}" defer></script>
+  <script src="{% static 'js/navigation.js' %}" defer></script>
+  <script src="{% static 'js/pages/settings.js' %}" defer></script>
+  <script src="{% static 'js/app.js' %}" defer></script>
+</body>
+</html>
+

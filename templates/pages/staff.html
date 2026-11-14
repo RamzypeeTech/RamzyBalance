@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Staff &amp; Role Management — RamzyBalance Multi-Tenant Credit Engine</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'assets/icons/favicon.svg' %}" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{% static 'css/variables.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/main.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/layout.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/components.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/pages/ledger.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/responsive.css' %}" />
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+</head>
+<body data-page="staff">
+  <div class="page-loading-overlay" id="page-loading-overlay" role="status" aria-live="polite">
+    <span class="page-loading-spinner" aria-hidden="true"></span>
+    <span class="page-loading-label">Loading your workspace…</span>
+  </div>
+  <div class="app-shell">
+    <aside class="app-sidebar" id="app-sidebar"></aside>
+
+    <div class="app-main">
+      <header class="app-topbar" id="app-topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" id="mobile-drawer-open-btn" aria-label="Open Navigation Menu">
+            <svg class="hamburger-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="page-container">
+        <!-- Page Header -->
+        <div class="page-header">
+          <div class="page-header-info">
+            <div class="page-breadcrumb">
+              <a href="dashboard.html">Overview</a>
+              <span>/</span>
+              <span class="font-semibold text-primary">Staff &amp; Role Governance</span>
+            </div>
+            <h1 class="page-title">Staff &amp; Role Management</h1>
+            <p class="page-subtitle">
+              Manage organization employees, assign role-based permissions, monitor cashier activity, and control account access.
+            </p>
+          </div>
+
+          <div class="page-header-actions">
+            <button type="button" class="btn btn-primary" id="open-add-staff-btn">
+              <i data-lucide="user-plus"></i> Add Staff Member
+            </button>
+          </div>
+        </div>
+
+        <!-- 4 Role Summary Cards -->
+        <section class="kpi-grid-4" id="staff-role-summary-grid"></section>
+
+        <!-- Searchable Staff Directory Table -->
+        <section class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h2 class="card-title">
+                <i data-lucide="users" style="width:18px;height:18px;color:var(--color-primary);"></i>
+                Organization Employees &amp; Cashiers
+              </h2>
+              <span class="card-subtitle">Authorized personnel with access to this wholesale organization tenant</span>
+            </div>
+          </div>
+
+          <div class="filter-toolbar">
+            <div class="filter-group">
+              <div class="search-box">
+                <i data-lucide="search"></i>
+                <input
+                  type="search"
+                  id="staff-search-input"
+                  placeholder="Search staff by name, email, role, or branch..."
+                />
+              </div>
+
+              <select id="staff-role-filter" class="filter-select" aria-label="Filter by Role">
+                <option value="ALL">All Staff Roles</option>
+                <option value="Owner / Administrator">Owner / Administrator</option>
+                <option value="Sales Manager">Sales Manager</option>
+                <option value="Cashier / Sales Representative">Cashier / Sales Representative</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="card-body-flush table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Employee Name &amp; Contact</th>
+                  <th>Assigned Role</th>
+                  <th>Branch / Desk</th>
+                  <th>Active Permissions</th>
+                  <th>Last Activity</th>
+                  <th>Status</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="staff-table-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Role Permission Governance Matrix -->
+        <section class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h2 class="card-title">
+                <i data-lucide="shield" style="width:18px;height:18px;color:var(--color-secondary);"></i>
+                Role-Based Access Control (RBAC) Matrix
+              </h2>
+              <span class="card-subtitle">Role capabilities enforced by the server policy (read only)</span>
+            </div>
+            <span class="badge badge-teal">Backend Enforced</span>
+          </div>
+
+          <div class="card-body-flush table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Financial Capability / Permission</th>
+                  <th class="text-center">Owner / Administrator</th>
+                  <th class="text-center">Sales Manager</th>
+                  <th class="text-center">Cashier / Sales Rep</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="font-medium">Record Wholesale Credit Sales &amp; Generate Invoices</td>
+                  <td class="text-center"><input type="checkbox" checked disabled /></td>
+                  <td class="text-center"><input type="checkbox" checked data-perm-toggle /></td>
+                  <td class="text-center"><input type="checkbox" checked data-perm-toggle /></td>
+                </tr>
+                <tr>
+                  <td class="font-medium">Record Customer Payments &amp; Print Official Receipts</td>
+                  <td class="text-center"><input type="checkbox" checked disabled /></td>
+                  <td class="text-center"><input type="checkbox" checked data-perm-toggle /></td>
+                  <td class="text-center"><input type="checkbox" checked data-perm-toggle /></td>
+                </tr>
+                <tr>
+                  <td class="font-medium">Create &amp; Modify Customer Credit Limits</td>
+                  <td class="text-center"><input type="checkbox" checked disabled /></td>
+                  <td class="text-center"><input type="checkbox" checked data-perm-toggle /></td>
+                  <td class="text-center"><input type="checkbox" data-perm-toggle /></td>
+                </tr>
+                <tr>
+                  <td class="font-medium">Post Immutable Ledger Adjustments / Reversals</td>
+                  <td class="text-center"><input type="checkbox" checked disabled /></td>
+                  <td class="text-center"><input type="checkbox" data-perm-toggle /></td>
+                  <td class="text-center"><input type="checkbox" disabled /></td>
+                </tr>
+                <tr>
+                  <td class="font-medium">Suspend or Reactivate Delinquent Customer Accounts</td>
+                  <td class="text-center"><input type="checkbox" checked disabled /></td>
+                  <td class="text-center"><input type="checkbox" checked data-perm-toggle /></td>
+                  <td class="text-center"><input type="checkbox" disabled /></td>
+                </tr>
+                <tr>
+                  <td class="font-medium">Manage Staff Accounts &amp; Organization Financial Settings</td>
+                  <td class="text-center"><input type="checkbox" checked disabled /></td>
+                  <td class="text-center"><input type="checkbox" disabled /></td>
+                  <td class="text-center"><input type="checkbox" disabled /></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <footer class="app-footer" id="app-footer"></footer>
+    </div>
+  </div>
+
+  <!-- Add / Edit Staff Modal -->
+  <div class="modal-backdrop" id="staff-form-modal">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="staff-modal-title">
+      <div class="modal-header">
+        <h3 class="modal-title" id="staff-modal-title">Add New Staff Member</h3>
+        <button type="button" class="modal-close-btn" id="staff-modal-close">&times;</button>
+      </div>
+      <form id="staff-form" novalidate>
+        <div class="modal-body">
+          <input type="hidden" id="staff-id" />
+
+          <div class="form-group mb-4">
+            <label for="staff-name" class="form-label">
+              <span>Full Name <span class="required-star">*</span></span>
+            </label>
+            <input type="text" id="staff-name" class="form-control" placeholder="e.g., Sadiq Olawale" required />
+          </div>
+
+          <div class="form-grid mb-4">
+            <div class="form-group">
+              <label for="staff-email" class="form-label">
+                <span>Corporate Email <span class="required-star">*</span></span>
+              </label>
+              <input type="email" id="staff-email" class="form-control" placeholder="sadiq@merchant.com" required />
+            </div>
+
+            <div class="form-group">
+              <label for="staff-phone" class="form-label">
+                <span>Phone Number <span class="required-star">*</span></span>
+              </label>
+              <input type="tel" id="staff-phone" class="form-control" placeholder="+234 803 000 0000" required />
+            </div>
+          </div>
+
+          <div class="form-grid mb-4">
+            <div class="form-group">
+              <label for="staff-role" class="form-label">
+                <span>Assign Role <span class="required-star">*</span></span>
+              </label>
+              <select id="staff-role" class="form-select" required>
+                <option value="Cashier / Sales Representative">Cashier / Sales Representative</option>
+                <option value="Sales Manager">Sales Manager</option>
+                <option value="Owner / Administrator">Owner / Administrator</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="staff-branch" class="form-label">
+                <span>Assigned Warehouse / Branch</span>
+              </label>
+              <input type="text" id="staff-branch" class="form-control" placeholder="Head Office — Main Desk" />
+            </div>
+          </div>
+
+          <div class="form-group mb-2">
+            <label for="staff-password" class="form-label">
+              <span>Temporary Password</span>
+              <span class="label-hint">Required for new accounts. Leave blank when editing to keep the current password.</span>
+            </label>
+            <div class="flex gap-2">
+              <input type="password" id="staff-password" class="form-control font-mono" autocomplete="new-password" placeholder="Set a temporary password" />
+              <button type="button" class="btn btn-secondary btn-sm" id="generate-staff-pwd-btn" style="white-space:nowrap;">
+                Generate
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="staff-modal-cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary">
+            <i data-lucide="save"></i> Save Staff Account
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="{% static 'js/utils.js' %}" defer></script>
+  <script src="{% static 'js/mock-data.js' %}" defer></script>
+  <script src="{% static 'js/api.js' %}" defer></script>
+  <script src="{% static 'js/components/modals.js' %}" defer></script>
+  <script src="{% static 'js/navigation.js' %}" defer></script>
+  <script src="{% static 'js/pages/staff.js' %}" defer></script>
+  <script src="{% static 'js/app.js' %}" defer></script>
+</body>
+</html>
+

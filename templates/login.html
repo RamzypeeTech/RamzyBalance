@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In — RamzyBalance Multi-Tenant Credit &amp; Ledger Engine</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'assets/icons/favicon.svg' %}" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{% static 'css/variables.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/main.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/layout.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/components.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/pages/auth.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/responsive.css' %}" />
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+</head>
+<body class="auth-page-body" data-page="login">
+  <div class="page-loading-overlay" id="page-loading-overlay" role="status" aria-live="polite">
+    <span class="page-loading-spinner" aria-hidden="true"></span>
+    <span class="page-loading-label">Loading your workspace…</span>
+  </div>
+  <header class="auth-mobile-topbar" id="auth-mobile-topbar">
+    <a href="index.html" class="brand-logo-link">
+      <div class="brand-mark" style="width:32px;height:32px;font-size:13px;" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 44 44" fill="none">
+          <path d="M22 8V34" stroke="white" stroke-width="3" stroke-linecap="round"/>
+          <path d="M14 34H30" stroke="white" stroke-width="3" stroke-linecap="round"/>
+          <path d="M9 15L22 12L35 15" stroke="#5EEAD4" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M9 15L6 24H12L9 15Z" fill="#5EEAD4" fill-opacity="0.35" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M35 15L32 24H38L35 15Z" fill="#5EEAD4" fill-opacity="0.35" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+          <circle cx="22" cy="8" r="2.8" fill="#5EEAD4"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <span class="brand-name" style="font-size:15px;">Ramzy<span style="color:#5EEAD4;">Balance</span></span>
+      </div>
+    </a>
+    <button type="button" class="auth-mobile-hamburger-btn" id="auth-hamburger-toggle" aria-label="Toggle Mobile Menu" aria-expanded="false">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="3" y1="6" x2="21" y2="6"></line>
+        <line x1="3" y1="12" x2="21" y2="12"></line>
+        <line x1="3" y1="18" x2="21" y2="18"></line>
+      </svg>
+    </button>
+  </header>
+  <nav class="auth-mobile-nav-drawer" id="auth-mobile-nav-drawer">
+    <a href="pages/dashboard.html" class="auth-mobile-nav-link"><span>Open Live Merchant Dashboard</span><span>&rarr;</span></a>
+    <a href="login.html" class="auth-mobile-nav-link active"><span>Merchant Sign In</span></a>
+    <a href="register.html" class="auth-mobile-nav-link"><span>Register New Organization</span></a>
+    <a href="onboarding.html" class="auth-mobile-nav-link"><span>Organization Onboarding</span></a>
+    <a href="forgot-password.html" class="auth-mobile-nav-link"><span>Forgot Password Recovery</span></a>
+  </nav>
+  <div class="auth-split-layout">
+    <!-- Organization Branding & Trust Panel -->
+    <aside class="auth-brand-panel">
+      <div class="auth-brand-header">
+        <a href="index.html" class="brand-logo-link">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 44 44" fill="none">
+              <path d="M22 8V34" stroke="white" stroke-width="3" stroke-linecap="round"/>
+              <path d="M14 34H30" stroke="white" stroke-width="3" stroke-linecap="round"/>
+              <path d="M9 15L22 12L35 15" stroke="#5EEAD4" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M9 15L6 24H12L9 15Z" fill="#5EEAD4" fill-opacity="0.35" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M35 15L32 24H38L35 15Z" fill="#5EEAD4" fill-opacity="0.35" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+              <circle cx="22" cy="8" r="2.8" fill="#5EEAD4"/>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-name">Ramzy<span style="color:#5EEAD4;">Balance</span></span>
+            <span class="brand-subtitle">MULTI-TENANT CREDIT ENGINE</span>
+          </div>
+        </a>
+      </div>
+
+      <div class="auth-brand-content">
+        <div class="auth-brand-badge">
+          <i data-lucide="shield-check" style="width:14px;height:14px;"></i>
+          <span>Enterprise Wholesale Credit &amp; Receivables SaaS</span>
+        </div>
+        <h1 class="auth-brand-title">Precision Credit Control &amp; Immutable Ledger Management</h1>
+        <p class="auth-brand-desc">
+          Built for high-volume wholesale merchants to track credit sales, enforce customer credit limits at the cashier desk, record partial payments, and reconcile running balances with zero ambiguity.
+        </p>
+
+        <ul class="auth-feature-list">
+          <li class="auth-feature-item">
+            <span class="auth-feature-icon"><i data-lucide="check"></i></span>
+            <span><strong>Real-Time Credit Exposure Verification</strong> before every wholesale dispatch</span>
+          </li>
+          <li class="auth-feature-item">
+            <span class="auth-feature-icon"><i data-lucide="check"></i></span>
+            <span><strong>Partial &amp; Multi-Invoice Settlements</strong> with instant printable receipts</span>
+          </li>
+          <li class="auth-feature-item">
+            <span class="auth-feature-icon"><i data-lucide="check"></i></span>
+            <span><strong>Immutable Double-Entry Audit Trail</strong> with formal adjustment workflows</span>
+          </li>
+          <li class="auth-feature-item">
+            <span class="auth-feature-icon"><i data-lucide="check"></i></span>
+            <span><strong>Multi-Tenant Organization Isolation</strong> ready for Django REST Framework</span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="auth-brand-footer">
+        <div>&copy; 2026 RamzyBalance Financial Technologies. All rights reserved.</div>
+        <div style="margin-top:4px;">256-bit TLS Encrypted Session &bull; ISO/IEC 27001 Aligned</div>
+        <div style="margin-top:8px;"><a href="{% url 'terms' %}">Terms &amp; Conditions</a> &middot; <a href="{% url 'privacy' %}">Privacy Policy</a></div>
+      </div>
+    </aside>
+
+    <!-- Login Form Area -->
+    <main class="auth-form-panel">
+      <div class="auth-card">
+        <div class="auth-card-header">
+          <h2 class="auth-card-title">Sign in to your merchant workspace</h2>
+          <p class="auth-card-subtitle">Enter your authorized staff or administrator credentials below.</p>
+        </div>
+
+        <form id="login-form" novalidate>
+          <div class="form-group mb-4">
+            <label for="login-email" class="form-label">
+              <span>Corporate Email Address <span class="required-star">*</span></span>
+            </label>
+            <input
+              type="email"
+              id="login-email"
+              class="form-control"
+              placeholder="name@yourcompany.com"
+              required
+              autocomplete="email"
+            />
+            <div class="form-error" id="login-email-error">Please enter a valid corporate email address.</div>
+          </div>
+
+          <div class="form-group mb-4">
+            <div class="form-label">
+              <label for="login-password">Password <span class="required-star">*</span></label>
+              <a href="forgot-password.html" style="font-size:12px; font-weight:600;">Forgot password?</a>
+            </div>
+            <div class="password-input-wrapper">
+              <input
+                type="password"
+                id="login-password"
+                class="form-control"
+                placeholder="Enter your password"
+                required
+                autocomplete="current-password"
+              />
+              <button type="button" class="password-toggle-btn" data-toggle-password="login-password" aria-label="Show or hide password">
+                <i data-lucide="eye" style="width:17px;height:17px;"></i>
+              </button>
+            </div>
+            <div class="form-error" id="login-password-error">Password must be at least 6 characters.</div>
+          </div>
+
+          <div class="flex items-center justify-between mb-6" style="font-size:13px;">
+            <label class="flex items-center gap-2" style="cursor:pointer;">
+              <input type="checkbox" id="login-remember" checked style="width:15px;height:15px;accent-color:var(--color-secondary);" />
+              <span>Remember this workstation for 14 days</span>
+            </label>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-lg w-full">
+            <i data-lucide="log-in"></i>
+            <span>Sign In to Merchant Ledger</span>
+          </button>
+        </form>
+
+        <div class="mt-6 text-center text-sm text-secondary" style="border-top:1px solid var(--color-border); padding-top:16px;">
+          New wholesale merchant? <a href="register.html" class="font-semibold">Create Organization Account &rarr;</a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="{% static 'js/utils.js' %}" defer></script>
+  <script src="{% static 'js/mock-data.js' %}" defer></script>
+  <script src="{% static 'js/api.js' %}" defer></script>
+  <script src="{% static 'js/pages/auth.js' %}" defer></script>
+  <script src="{% static 'js/app.js' %}" defer></script>
+</body>
+</html>
+

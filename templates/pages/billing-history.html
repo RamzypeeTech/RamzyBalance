@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Subscription Billing History — RamzyBalance Multi-Tenant Credit Engine</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'assets/icons/favicon.svg' %}" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{% static 'css/variables.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/main.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/layout.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/components.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/pages/ledger.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/responsive.css' %}" />
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+</head>
+<body data-page="billing-history">
+  <div class="page-loading-overlay" id="page-loading-overlay" role="status" aria-live="polite">
+    <span class="page-loading-spinner" aria-hidden="true"></span>
+    <span class="page-loading-label">Loading your workspace…</span>
+  </div>
+  <div class="app-shell">
+    <aside class="app-sidebar" id="app-sidebar"></aside>
+
+    <div class="app-main">
+      <header class="app-topbar" id="app-topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" id="mobile-drawer-open-btn" aria-label="Open Navigation Menu">
+            <svg class="hamburger-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="page-container">
+        <!-- Page Header -->
+        <div class="page-header">
+          <div class="page-header-info">
+            <div class="page-breadcrumb">
+              <a href="dashboard.html">Overview</a>
+              <span>/</span>
+              <a href="subscription.html">Subscription &amp; Billing</a>
+              <span>/</span>
+              <span class="font-semibold text-primary">Billing History</span>
+            </div>
+            <h1 class="page-title">Subscription Billing &amp; Payment History</h1>
+            <p class="page-subtitle">
+              Audit all SaaS subscription charges, payment gateway references, trial activations, and downloadable Naira (₦) tax receipts for your organization.
+            </p>
+          </div>
+          <div class="page-header-actions">
+            <button type="button" class="btn btn-secondary" id="export-billing-csv-btn">
+              <i data-lucide="download"></i>
+              <span>Export Billing CSV</span>
+            </button>
+            <a href="pricing.html" class="btn btn-primary">
+              <i data-lucide="sparkles"></i>
+              <span>Change Subscription Plan</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Summary KPI Strip -->
+        <section class="kpi-grid-4" id="billing-history-kpis"></section>
+
+        <!-- Filter & Search Toolbar + Table -->
+        <section class="card">
+          <div class="filter-toolbar">
+            <div class="filter-group">
+              <div class="search-box">
+                <i data-lucide="search" class="search-box-icon"></i>
+                <input
+                  type="search"
+                  id="billing-search-input"
+                  placeholder="Search reference, plan name, or payment method..."
+                  aria-label="Search Billing History"
+                />
+              </div>
+
+              <div class="segmented-control" id="billing-status-tabs" role="tablist" aria-label="Filter by Transaction Status">
+                <button type="button" class="segmented-btn active" data-billing-status="all">All Transactions</button>
+                <button type="button" class="segmented-btn" data-billing-status="Successful">Successful</button>
+                <button type="button" class="segmented-btn" data-billing-status="Pending">Pending</button>
+                <button type="button" class="segmented-btn" data-billing-status="Failed">Failed</button>
+              </div>
+            </div>
+
+            <div class="text-xs text-secondary font-medium" id="billing-count-label">Showing 0 records</div>
+          </div>
+
+          <div class="table-container">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Payment Reference</th>
+                  <th>Subscription Plan</th>
+                  <th class="col-numeric">Amount (₦)</th>
+                  <th>Payment Date</th>
+                  <th>Payment Method</th>
+                  <th>Transaction Status</th>
+                  <th class="col-actions">Receipt / Invoice</th>
+                </tr>
+              </thead>
+              <tbody id="billing-history-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <footer class="app-footer" id="app-footer"></footer>
+    </div>
+  </div>
+
+  <script src="{% static 'js/utils.js' %}" defer></script>
+  <script src="{% static 'js/mock-data.js' %}" defer></script>
+  <script src="{% static 'js/api.js' %}" defer></script>
+  <script src="{% static 'js/components/modals.js' %}" defer></script>
+  <script src="{% static 'js/navigation.js' %}" defer></script>
+  <script src="{% static 'js/pages/billing-history.js' %}" defer></script>
+  <script src="{% static 'js/app.js' %}" defer></script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Notifications &amp; Credit Alerts — RamzyBalance Multi-Tenant Credit Engine</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'assets/icons/favicon.svg' %}" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{% static 'css/variables.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/main.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/layout.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/components.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/pages/ledger.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/responsive.css' %}" />
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+</head>
+<body data-page="notifications">
+  <div class="page-loading-overlay" id="page-loading-overlay" role="status" aria-live="polite">
+    <span class="page-loading-spinner" aria-hidden="true"></span>
+    <span class="page-loading-label">Loading your workspace…</span>
+  </div>
+  <div class="app-shell">
+    <aside class="app-sidebar" id="app-sidebar"></aside>
+
+    <div class="app-main">
+      <header class="app-topbar" id="app-topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" id="mobile-drawer-open-btn" aria-label="Open Navigation Menu">
+            <svg class="hamburger-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="page-container">
+        <!-- Page Header -->
+        <div class="page-header">
+          <div class="page-header-info">
+            <div class="page-breadcrumb">
+              <a href="dashboard.html">Overview</a>
+              <span>/</span>
+              <span class="font-semibold text-primary">Notification Center</span>
+            </div>
+            <h1 class="page-title">Credit, Payment &amp; Ledger Alerts</h1>
+            <p class="page-subtitle">
+              Real-time alerts for customers approaching or exceeding credit limits, overdue invoices, payments, and account suspensions.
+            </p>
+          </div>
+
+          <div class="page-header-actions">
+            <button type="button" class="btn btn-secondary" id="mark-all-notifs-read-btn">
+              <i data-lucide="check-check"></i> Mark All as Read
+            </button>
+            <a href="settings.html" class="btn btn-outline">
+              <i data-lucide="sliders"></i> Alert Preferences
+            </a>
+          </div>
+        </div>
+
+        <!-- 4 Notification Summary Cards -->
+        <section class="kpi-grid-4" id="notifications-kpi-strip"></section>
+
+        <!-- Notification Feed Card -->
+        <section class="card">
+          <div class="tabs-nav" role="tablist">
+            <button type="button" class="tab-btn active" data-notif-tab="ALL">
+              <span>All Notifications</span>
+              <span class="tab-count" id="ntf-count-all">0</span>
+            </button>
+            <button type="button" class="tab-btn" data-notif-tab="UNREAD">
+              <span>Unread Only</span>
+              <span class="tab-count" id="ntf-count-unread">0</span>
+            </button>
+            <button type="button" class="tab-btn" data-notif-tab="Credit Alerts">
+              <span>Credit Limit Alerts</span>
+              <span class="tab-count" id="ntf-count-credit">0</span>
+            </button>
+            <button type="button" class="tab-btn" data-notif-tab="Overdue">
+              <span>Overdue &amp; Suspended</span>
+              <span class="tab-count" id="ntf-count-overdue">0</span>
+            </button>
+            <button type="button" class="tab-btn" data-notif-tab="Payments">
+              <span>Payment Records</span>
+              <span class="tab-count" id="ntf-count-payments">0</span>
+            </button>
+            <button type="button" class="tab-btn" data-notif-tab="Subscription & Billing">
+              <span>Subscription &amp; Billing</span>
+              <span class="tab-count" id="ntf-count-subscription">0</span>
+            </button>
+          </div>
+
+          <div class="card-body-flush" id="notifications-feed-list"></div>
+        </section>
+      </main>
+
+      <footer class="app-footer" id="app-footer"></footer>
+    </div>
+  </div>
+
+  <script src="{% static 'js/utils.js' %}" defer></script>
+  <script src="{% static 'js/mock-data.js' %}" defer></script>
+  <script src="{% static 'js/api.js' %}" defer></script>
+  <script src="{% static 'js/components/modals.js' %}" defer></script>
+  <script src="{% static 'js/navigation.js' %}" defer></script>
+  <script src="{% static 'js/pages/notifications.js' %}" defer></script>
+  <script src="{% static 'js/app.js' %}" defer></script>
+</body>
+</html>
+

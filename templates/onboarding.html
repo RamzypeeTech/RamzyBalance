@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Organization Onboarding — RamzyBalance Multi-Tenant Credit Engine</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'assets/icons/favicon.svg' %}" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{% static 'css/variables.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/main.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/layout.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/components.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/pages/auth.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/responsive.css' %}" />
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+</head>
+<body class="auth-page-body" data-page="onboarding">
+  <div class="page-loading-overlay" id="page-loading-overlay" role="status" aria-live="polite">
+    <span class="page-loading-spinner" aria-hidden="true"></span>
+    <span class="page-loading-label">Loading your workspace…</span>
+  </div>
+  <header class="auth-mobile-topbar" id="auth-mobile-topbar">
+    <a href="index.html" class="brand-logo-link">
+      <div class="brand-mark" style="width:32px;height:32px;font-size:13px;" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 44 44" fill="none">
+          <path d="M22 8V34" stroke="white" stroke-width="3" stroke-linecap="round"/>
+          <path d="M14 34H30" stroke="white" stroke-width="3" stroke-linecap="round"/>
+          <path d="M9 15L22 12L35 15" stroke="#5EEAD4" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M9 15L6 24H12L9 15Z" fill="#5EEAD4" fill-opacity="0.35" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M35 15L32 24H38L35 15Z" fill="#5EEAD4" fill-opacity="0.35" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+          <circle cx="22" cy="8" r="2.8" fill="#5EEAD4"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <span class="brand-name" style="font-size:15px;">Ramzy<span style="color:#5EEAD4;">Balance</span></span>
+      </div>
+    </a>
+    <button type="button" class="auth-mobile-hamburger-btn" id="auth-hamburger-toggle" aria-label="Toggle Mobile Menu" aria-expanded="false">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="3" y1="6" x2="21" y2="6"></line>
+        <line x1="3" y1="12" x2="21" y2="12"></line>
+        <line x1="3" y1="18" x2="21" y2="18"></line>
+      </svg>
+    </button>
+  </header>
+  <nav class="auth-mobile-nav-drawer" id="auth-mobile-nav-drawer">
+    <a href="pages/dashboard.html" class="auth-mobile-nav-link"><span>Open Live Merchant Dashboard</span><span>&rarr;</span></a>
+    <a href="login.html" class="auth-mobile-nav-link"><span>Merchant Sign In</span></a>
+    <a href="register.html" class="auth-mobile-nav-link"><span>Register New Organization</span></a>
+    <a href="onboarding.html" class="auth-mobile-nav-link active"><span>Organization Onboarding</span></a>
+    <a href="forgot-password.html" class="auth-mobile-nav-link"><span>Forgot Password Recovery</span></a>
+  </nav>
+  <div class="auth-split-layout">
+    <aside class="auth-brand-panel">
+      <div class="auth-brand-header">
+        <a href="login.html" class="brand-logo-link">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 44 44" fill="none">
+              <path d="M22 8V34" stroke="white" stroke-width="3" stroke-linecap="round"/>
+              <path d="M14 34H30" stroke="white" stroke-width="3" stroke-linecap="round"/>
+              <path d="M9 15L22 12L35 15" stroke="#5EEAD4" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M9 15L6 24H12L9 15Z" fill="#5EEAD4" fill-opacity="0.35" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M35 15L32 24H38L35 15Z" fill="#5EEAD4" fill-opacity="0.35" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+              <circle cx="22" cy="8" r="2.8" fill="#5EEAD4"/>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-name">Ramzy<span style="color:#5EEAD4;">Balance</span></span>
+            <span class="brand-subtitle">MULTI-TENANT CREDIT ENGINE</span>
+          </div>
+        </a>
+      </div>
+
+      <div class="auth-brand-content">
+        <div class="auth-brand-badge">
+          <i data-lucide="sliders" style="width:14px;height:14px;"></i>
+          <span>Step 2 of 2 &bull; Ledger Configuration</span>
+        </div>
+        <h1 class="auth-brand-title">Configure Your Wholesale Organization Profile</h1>
+        <p class="auth-brand-desc">
+          Define your default ledger currency, business details, credit terms, and principal owner profile. Once completed, your isolated tenant ledger will be ready for immediate transactions.
+        </p>
+
+        <ul class="auth-feature-list">
+          <li class="auth-feature-item">
+            <span class="auth-feature-icon"><i data-lucide="check"></i></span>
+            <span>Automated invoice &amp; official payment receipt numbering</span>
+          </li>
+          <li class="auth-feature-item">
+            <span class="auth-feature-icon"><i data-lucide="check"></i></span>
+            <span>Default customer credit limit &amp; warning threshold rules</span>
+          </li>
+          <li class="auth-feature-item">
+            <span class="auth-feature-icon"><i data-lucide="check"></i></span>
+            <span>Instant switchable access alongside existing organizations</span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="auth-brand-footer">
+        &copy; 2026 RamzyBalance Financial Technologies.
+        <div style="margin-top:8px;"><a href="{% url 'terms' %}">Terms &amp; Conditions</a> &middot; <a href="{% url 'privacy' %}">Privacy Policy</a></div>
+      </div>
+    </aside>
+
+    <main class="auth-form-panel">
+      <div class="auth-card onboarding-card">
+        <div class="onboarding-stepper">
+          <div class="step-pill completed">
+            <span class="step-num">&#10003;</span>
+            <span>1. Account Credentials</span>
+          </div>
+          <div class="step-pill active">
+            <span class="step-num">2</span>
+            <span>2. Organization &amp; Currency Setup</span>
+          </div>
+          <div class="step-pill">
+            <span class="step-num">3</span>
+            <span>3. Live Ledger Workspace</span>
+          </div>
+        </div>
+
+        <div class="auth-card-header">
+          <h2 class="auth-card-title">Complete Organization Onboarding</h2>
+          <p class="auth-card-subtitle">Enter your business and owner details to initialize your ledger.</p>
+        </div>
+
+        <form
+          id="onboarding-form"
+          data-business-name="{{ onboarding_org.name|default:'' }}"
+          data-business-type="{{ onboarding_org.business_type|default:'' }}"
+          data-business-type-other="{{ onboarding_org.business_type_other|default:'' }}"
+          data-address="{{ onboarding_org.address|default:'' }}"
+          data-country="{{ onboarding_org.country|default:'' }}"
+          data-currency="{{ onboarding_org.currency|default:'' }}"
+          data-credit-terms="{{ onboarding_org.default_credit_terms|default:'' }}"
+          data-phone="{{ onboarding_org.phone|default:'' }}"
+          data-email="{{ onboarding_org.email|default:'' }}"
+          data-owner-name="{{ request.user.get_full_name|default:'' }}"
+          data-owner-role="{{ onboarding_org.owner_role|default:'' }}"
+          novalidate
+        >
+          <div class="form-grid mb-4">
+            <div class="form-group">
+              <label for="onb-business-name" class="form-label">
+                <span>Business Name <span class="required-star">*</span></span>
+              </label>
+              <input
+                type="text"
+                id="onb-business-name"
+                class="form-control"
+                placeholder="e.g., Zenith Bulk Distributors Ltd"
+                maxlength="200"
+                required
+              />
+              <div class="form-error" id="onb-business-name-error">Business name is required.</div>
+            </div>
+
+            <div class="form-group">
+              <label for="onb-business-type" class="form-label">
+                <span>Business Type <span class="required-star">*</span></span>
+              </label>
+              <select id="onb-business-type" class="form-select" required>
+                <option value="FMCG & Bulk Food Commodities">FMCG &amp; Bulk Food Commodities</option>
+                <option value="Building Materials & Hardware">Building Materials &amp; Hardware</option>
+                <option value="Pharmaceutical & Medical Wholesale">Pharmaceutical &amp; Medical Wholesale</option>
+                <option value="Agricultural Inputs & Cold Chain">Agricultural Inputs &amp; Cold Chain</option>
+                <option value="Electronics & Appliances Distribution">Electronics &amp; Appliances Distribution</option>
+                <option value="Textiles & General Merchandise">Textiles &amp; General Merchandise</option>
+                <option value="Others">Others.....</option>
+
+              </select>
+              <div class="form-error" id="onb-business-type-error">Select a business type.</div>
+            </div>
+          </div>
+
+          <div class="form-group mb-4 hidden" id="onb-business-type-other-group">
+            <label for="onb-business-type-other" class="form-label">
+              <span>Describe Your Business Category <span class="required-star">*</span></span>
+            </label>
+            <input
+              type="text"
+              id="onb-business-type-other"
+              class="form-control"
+              placeholder="e.g., Auto Parts Distribution"
+              maxlength="120"
+            />
+            <div class="form-error" id="onb-business-type-other-error">Enter your business category.</div>
+          </div>
+
+          <div class="form-group mb-4">
+            <label for="onb-address" class="form-label">
+              <span>Business Address (Warehouse / Head Office) <span class="required-star">*</span></span>
+            </label>
+            <input
+              type="text"
+              id="onb-address"
+              class="form-control"
+              placeholder="Plot 24 Industrial Layout, Ikeja, Lagos"
+              maxlength="300"
+              required
+            />
+            <div class="form-error" id="onb-address-error">Business address is required.</div>
+          </div>
+
+          <div class="form-grid-3 mb-4">
+            <div class="form-group">
+              <label for="onb-country" class="form-label">
+                <span>Country <span class="required-star">*</span></span>
+              </label>
+              <select id="onb-country" class="form-select" required>
+                <option value="Nigeria">Nigeria</option>
+                <option value="Kenya">Kenya</option>
+                <option value="Ghana">Ghana</option>
+                <option value="South Africa">South Africa</option>
+                <option value="United Kingdom">United Kingdom</option>
+                <option value="United States">United States</option>
+              </select>
+              <div class="form-error" id="onb-country-error">Choose a supported country.</div>
+            </div>
+
+            <div class="form-group">
+              <label for="onb-currency" class="form-label">
+                <span>Default Currency <span class="required-star">*</span></span>
+              </label>
+              <select id="onb-currency" class="form-select" required>
+                <option value="NGN">NGN — Nigerian Naira (₦)</option>
+                <option value="KES">KES — Kenyan Shilling (KSh)</option>
+                <option value="USD">USD — US Dollar ($)</option>
+                <option value="GHS">GHS — Ghanaian Cedi (GH₵)</option>
+                <option value="ZAR">ZAR — South African Rand (R)</option>
+                <option value="GBP">GBP — British Pound (£)</option>
+              </select>
+              <div class="form-error" id="onb-currency-error">Choose a supported ledger currency.</div>
+            </div>
+
+            <div class="form-group">
+              <label for="onb-credit-terms" class="form-label">
+                <span>Default Credit Terms</span>
+              </label>
+              <select id="onb-credit-terms" class="form-select">
+                <option value="7">Net 7 Days</option>
+                <option value="14" selected>Net 14 Days</option>
+                <option value="30">Net 30 Days</option>
+                <option value="60">Net 60 Days</option>
+              </select>
+              <div class="form-error" id="onb-credit-terms-error">Choose valid default credit terms.</div>
+            </div>
+          </div>
+
+          <div class="form-grid mb-4">
+            <div class="form-group">
+              <label for="onb-phone" class="form-label">
+                <span>Business Phone Number <span class="required-star">*</span></span>
+              </label>
+              <input
+                type="tel"
+                id="onb-phone"
+                class="form-control"
+                placeholder="+234 803 123 4567"
+                maxlength="32"
+                required
+              />
+              <div class="form-error" id="onb-phone-error">Valid business phone number is required.</div>
+            </div>
+
+            <div class="form-group">
+              <label for="onb-email" class="form-label">
+                <span>Accounts / Owner Email <span class="required-star">*</span></span>
+              </label>
+              <input
+                type="email"
+                id="onb-email"
+                class="form-control"
+                placeholder="finance@business.com"
+                maxlength="254"
+                required
+              />
+              <div class="form-error" id="onb-email-error">Valid email address is required.</div>
+            </div>
+          </div>
+
+          <div class="form-grid mb-6">
+            <div class="form-group">
+              <label for="onb-owner-name" class="form-label">
+                <span>Owner Full Name <span class="required-star">*</span></span>
+              </label>
+              <input
+                type="text"
+                id="onb-owner-name"
+                class="form-control"
+                placeholder="Managing Director / Owner Name"
+                maxlength="150"
+                required
+              />
+              <div class="form-error" id="onb-owner-name-error">Owner name is required.</div>
+            </div>
+
+            <div class="form-group">
+              <label for="onb-owner-role" class="form-label">
+                <span>Owner Title / Designation</span>
+              </label>
+              <input
+                type="text"
+                id="onb-owner-role"
+                class="form-control"
+                value="Managing Director &amp; Principal Owner"
+                maxlength="120"
+              />
+              <div class="form-error" id="onb-owner-role-error">Owner title must be no longer than 120 characters.</div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <a href="pages/dashboard.html" class="btn btn-secondary">
+              Skip to Existing Demo Tenant
+            </a>
+            <button type="submit" class="btn btn-primary btn-lg">
+              <i data-lucide="rocket"></i>
+              <span>Initialize Organization &amp; Open Dashboard</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </main>
+  </div>
+
+  <script src="{% static 'js/utils.js' %}" defer></script>
+  <script src="{% static 'js/mock-data.js' %}" defer></script>
+  <script src="{% static 'js/api.js' %}" defer></script>
+  <script src="{% static 'js/pages/auth.js' %}" defer></script>
+  <script src="{% static 'js/app.js' %}" defer></script>
+</body>
+</html>
+

@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Credit Sales &amp; Exposure Verification — RamzyBalance Multi-Tenant Credit Engine</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'assets/icons/favicon.svg' %}" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{% static 'css/variables.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/main.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/layout.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/components.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/pages/ledger.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/responsive.css' %}" />
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+</head>
+<body data-page="credit-sales">
+  <div class="page-loading-overlay" id="page-loading-overlay" role="status" aria-live="polite">
+    <span class="page-loading-spinner" aria-hidden="true"></span>
+    <span class="page-loading-label">Loading your workspace…</span>
+  </div>
+  <div class="app-shell">
+    <aside class="app-sidebar" id="app-sidebar"></aside>
+
+    <div class="app-main">
+      <header class="app-topbar" id="app-topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" id="mobile-drawer-open-btn" aria-label="Open Navigation Menu">
+            <svg class="hamburger-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="page-container">
+        <!-- Page Header -->
+        <div class="page-header">
+          <div class="page-header-info">
+            <div class="page-breadcrumb">
+              <a href="dashboard.html">Overview</a>
+              <span>/</span>
+              <span class="font-semibold text-primary">Credit Sales Desk</span>
+            </div>
+            <h1 class="page-title">Credit Sales &amp; Live Limit Verification</h1>
+            <p class="page-subtitle">
+              Verify a customer's real-time credit exposure before recording a wholesale credit sale.
+            </p>
+          </div>
+
+          <div class="page-header-actions">
+            <a href="customers.html?action=new" class="btn btn-secondary">
+              <i data-lucide="user-plus"></i> New Customer
+            </a>
+            <a href="payments.html" class="btn btn-teal">
+              <i data-lucide="wallet"></i> Record Payment Instead
+            </a>
+          </div>
+        </div>
+
+        <!-- Split Interface: Simple Credit Sale Form (Left) + Clear Credit Check (Right) -->
+        <section class="grid-asymmetric-form">
+          <!-- Left: Simple & User-Friendly Record Credit Sale Card -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <h2 class="card-title">
+                  <i data-lucide="shopping-bag" style="width:18px;height:18px;color:var(--color-secondary);"></i>
+                  New Credit Sale
+                </h2>
+                <span class="card-subtitle">3 simple steps: choose a customer, enter the goods &amp; amount, and save</span>
+              </div>
+              <button type="button" class="btn btn-sm btn-ghost" id="cs-toggle-mode-btn" title="Switch between Simple Amount and Itemized Qty × Price">
+                <i data-lucide="list-plus"></i>
+                <span id="cs-toggle-mode-label">Use Itemized List (Qty &times; Price)</span>
+              </button>
+            </div>
+
+            <form id="credit-sale-form" class="card-body" novalidate>
+              <!-- Step 1: Select Customer -->
+              <div class="form-group mb-4">
+                <div class="form-label">
+                  <label for="cs-customer-select">1. Select Customer <span class="required-star">*</span></label>
+                  <a href="customers.html?action=new" class="text-xs font-semibold">+ Add New Customer</a>
+                </div>
+                <select id="cs-customer-select" class="form-select" required></select>
+              </div>
+
+              <!-- Step 2A: Simple Direct Entry Mode (Default) -->
+              <div id="cs-simple-entry-section">
+                <div class="form-grid mb-4">
+                  <div class="form-group">
+                    <label for="cs-simple-description" class="form-label">
+                      <span>2. Goods / Items Sold <span class="required-star">*</span></span>
+                    </label>
+                    <input
+                      type="text"
+                      id="cs-simple-description"
+                      class="form-control"
+                      placeholder="e.g., 20 Bags of Rice, 10 Cartons of Oil"
+                      required
+                    />
+                  </div>
+
+                  <div class="form-group">
+                    <label for="cs-simple-amount" class="form-label">
+                      <span>3. Total Credit Amount (₦) <span class="required-star">*</span></span>
+                    </label>
+                    <input
+                      type="number"
+                      id="cs-simple-amount"
+                      class="form-control tabular-nums font-bold"
+                      min="1"
+                      step="0.01"
+                      placeholder="e.g., 150000"
+                      required
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <!-- Step 2B: Optional Itemized Breakdown Mode (Hidden by Default) -->
+              <div id="cs-itemized-entry-section" class="hidden mb-4">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="form-label">2. Itemized Products (Quantity &times; Unit Price) <span class="required-star">*</span></span>
+                  <button type="button" class="btn btn-sm btn-secondary" id="cs-add-line-btn">
+                    <i data-lucide="plus"></i> Add Another Item
+                  </button>
+                </div>
+
+                <div class="line-items-container">
+                  <div class="line-items-header">
+                    <div>Item Description</div>
+                    <div>Qty</div>
+                    <div>Unit Price</div>
+                    <div class="text-right">Subtotal</div>
+                    <div></div>
+                  </div>
+                  <div id="cs-line-items-list"></div>
+                </div>
+              </div>
+
+              <!-- Step 3: Due Date & Optional Note -->
+              <div class="form-grid mb-4">
+                <div class="form-group">
+                  <label for="cs-due-date" class="form-label">
+                    <span>Payment Due Date <span class="required-star">*</span></span>
+                    <span class="text-xs text-secondary" id="cs-terms-hint">Auto-set from customer terms</span>
+                  </label>
+                  <input type="date" id="cs-due-date" class="form-control" required />
+                  <input type="hidden" id="cs-sale-date" />
+                  <input type="hidden" id="cs-sale-ref" />
+                </div>
+
+                <div class="form-group">
+                  <label for="cs-notes" class="form-label">
+                    <span>Optional Note / Waybill</span>
+                    <span class="text-xs text-muted">Optional</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="cs-notes"
+                    class="form-control"
+                    placeholder="e.g., Delivered to main shop"
+                  />
+                </div>
+              </div>
+
+              <!-- Total Summary & Submit Bar -->
+              <div style="background:var(--color-surface-muted); border:1px solid var(--color-border-strong); border-radius:var(--radius-md); padding:14px 18px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+                <div>
+                  <div class="text-xs font-semibold text-secondary" style="text-transform:uppercase;">Total Credit to Record</div>
+                  <div id="cs-form-grand-total" class="tabular-nums font-bold text-primary" style="font-size:22px;">₦0.00</div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-lg" id="cs-submit-sale-btn">
+                  <i data-lucide="check-circle"></i>
+                  <span>Save Credit Sale</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Right: Simplified Customer Credit Check Card -->
+          <aside class="card credit-verifier-card" id="credit-verifier-panel"></aside>
+        </section>
+
+        <!-- Credit Sales Register Table -->
+        <section class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h2 class="card-title">
+                <i data-lucide="list-Ordered" style="width:18px;height:18px;color:var(--color-primary);"></i>
+                Credit Sales Register
+              </h2>
+              <span class="card-subtitle">All recorded wholesale credit dispatches, due dates, and payment settlement statuses</span>
+            </div>
+          </div>
+
+          <div class="filter-toolbar">
+            <div class="filter-group">
+              <div class="search-box">
+                <i data-lucide="search"></i>
+                <input
+                  type="search"
+                  id="cs-table-search"
+                  placeholder="Search by sale ref, invoice no, customer, or product..."
+                />
+              </div>
+
+              <select id="cs-table-status-filter" class="filter-select" aria-label="Filter by Payment Status">
+                <option value="ALL">All Payment Statuses</option>
+                <option value="Unpaid">Unpaid</option>
+                <option value="Partially Paid">Partially Paid</option>
+                <option value="Overdue">Overdue</option>
+                <option value="Paid">Paid in Full</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="card-body-flush table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Sale Reference</th>
+                  <th>Customer</th>
+                  <th>Sale Date</th>
+                  <th>Due Date</th>
+                  <th>Description</th>
+                  <th class="text-right">Amount</th>
+                  <th>Payment Status</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="cs-history-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <footer class="app-footer" id="app-footer"></footer>
+    </div>
+  </div>
+
+  <script src="{% static 'js/utils.js' %}" defer></script>
+  <script src="{% static 'js/mock-data.js' %}" defer></script>
+  <script src="{% static 'js/api.js' %}" defer></script>
+  <script src="{% static 'js/components/modals.js' %}" defer></script>
+  <script src="{% static 'js/navigation.js' %}" defer></script>
+  <script src="{% static 'js/pages/credit-sales.js' %}" defer></script>
+  <script src="{% static 'js/app.js' %}" defer></script>
+</body>
+</html>
+

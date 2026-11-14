@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RamzyBalance — Multi-Tenant Ledger &amp; Credit Management SaaS Engine</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'assets/icons/favicon.svg' %}" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{% static 'css/variables.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/main.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/layout.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/components.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/pages/dashboard.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/pages/ledger.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/responsive.css' %}" />
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+</head>
+<body data-page="dashboard">
+  <div class="page-loading-overlay" id="page-loading-overlay" role="status" aria-live="polite">
+    <span class="page-loading-spinner" aria-hidden="true"></span>
+    <span class="page-loading-label">Loading your workspace…</span>
+  </div>
+  <div class="app-shell">
+    <!-- Sidebar Navigation (Injected by js/navigation.js) -->
+    <aside class="app-sidebar" id="app-sidebar"></aside>
+
+    <!-- Main Workspace -->
+    <div class="app-main">
+      <!-- Top Navigation Bar (Injected & Managed by js/navigation.js) -->
+      <header class="app-topbar" id="app-topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" id="mobile-drawer-open-btn" aria-label="Open Navigation Menu">
+            <svg class="hamburger-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="page-container">
+        <!-- Page Header & Date Range Filter Controls -->
+        <div class="page-header">
+          <div class="page-header-info">
+            <div class="page-breadcrumb">
+              <span>Merchant Workspace</span>
+              <span>/</span>
+              <span class="font-semibold text-primary">Executive Overview</span>
+            </div>
+            <h1 class="page-title">Financial &amp; Credit Overview</h1>
+            <p class="page-subtitle" id="dashboard-org-subtitle">
+              Real-time receivables, cash collections, credit exposure, and risk monitoring.
+            </p>
+          </div>
+
+          <div class="page-header-actions">
+            <div class="segmented-control" role="group" aria-label="Dashboard Date Filter">
+              <button type="button" class="segmented-btn" data-date-range="today">Today</button>
+              <button type="button" class="segmented-btn" data-date-range="7d">Last 7 Days</button>
+              <button type="button" class="segmented-btn active" data-date-range="30d">Last 30 Days</button>
+              <button type="button" class="segmented-btn" data-date-range="90d">Last 90 Days</button>
+              <button type="button" class="segmented-btn" data-date-range="custom">Custom Range</button>
+            </div>
+
+            <div class="custom-date-inputs" id="dashboard-custom-dates">
+              <input type="date" id="dash-start-date" value="2026-10-01" aria-label="Start Date" />
+              <span class="text-xs text-secondary">to</span>
+              <input type="date" id="dash-end-date" value="2026-11-04" aria-label="End Date" />
+              <button type="button" class="btn btn-sm btn-primary" id="apply-custom-date-btn">Apply</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cashier & Manager Quick Operations Banner -->
+        <section class="quick-action-strip no-print">
+          <div class="quick-action-info">
+            <div class="quick-action-icon">
+              <i data-lucide="zap" style="width:22px;height:22px;"></i>
+            </div>
+            <div>
+              <div style="font-size:15px; font-weight:700; color:#FFFFFF;">Wholesale Desk Quick Operations</div>
+              <div style="font-size:12px; color:#CBD5E1;">Verify customer credit position, record a new credit dispatch, or post a partial/full customer payment.</div>
+            </div>
+          </div>
+          <div class="quick-action-buttons">
+            <a href="pages/inventory.html" class="btn btn-secondary">
+              <i data-lucide="package"></i> Inventory &amp; Goods
+            </a>
+            <a href="pages/credit-sales.html" class="btn btn-primary">
+              <i data-lucide="shopping-bag"></i> Record Credit Sale
+            </a>
+            <a href="pages/payments.html" class="btn btn-teal">
+              <i data-lucide="wallet"></i> Record Payment
+            </a>
+            <a href="pages/customers.html?action=new" class="btn btn-secondary">
+              <i data-lucide="user-plus"></i> Add Customer
+            </a>
+          </div>
+        </section>
+
+        <!-- 6 Core Financial KPI Statistics -->
+        <section class="kpi-grid-6" id="dashboard-kpi-grid" aria-label="Key Financial Statistics"></section>
+
+        <!-- Inventory / Goods Stock Summary & Restock Alerts Widget -->
+        <section class="card" id="dashboard-inventory-section"></section>
+
+        <!-- Primary Financial Charts Row 1 -->
+        <section class="grid-2-col">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <h2 class="card-title">
+                  <i data-lucide="line-chart" style="width:18px;height:18px;color:var(--color-secondary);"></i>
+                  Revenue &amp; Collection Overview
+                </h2>
+                <span class="card-subtitle">Monthly trajectory of credit sales dispatched versus actual cash collected</span>
+              </div>
+              <span class="badge badge-info">Trend Analysis</span>
+            </div>
+            <div class="card-body">
+              <div class="chart-canvas-wrapper">
+                <canvas id="chart-revenue-collections"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <h2 class="card-title">
+                  <i data-lucide="bar-chart-2" style="width:18px;height:18px;color:var(--color-accent);"></i>
+                  Credit Sales vs. Payments Comparison
+                </h2>
+                <span class="card-subtitle">Side-by-side comparison of credit extended and customer repayments</span>
+              </div>
+              <span class="badge badge-teal">Cashflow</span>
+            </div>
+            <div class="card-body">
+              <div class="chart-canvas-wrapper">
+                <canvas id="chart-sales-vs-payments"></canvas>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Financial Charts Row 2 -->
+        <section class="grid-2-col">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <h2 class="card-title">
+                  <i data-lucide="pie-chart" style="width:18px;height:18px;color:var(--color-warning);"></i>
+                  Outstanding Debt Distribution
+                </h2>
+                <span class="card-subtitle">Breakdown of total receivables by customer risk and credit standing</span>
+              </div>
+              <a href="pages/reports.html" class="btn btn-sm btn-ghost">Full Aging &rarr;</a>
+            </div>
+            <div class="card-body">
+              <div class="chart-canvas-wrapper chart-sm">
+                <canvas id="chart-debt-distribution"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <h2 class="card-title">
+                  <i data-lucide="activity" style="width:18px;height:18px;color:var(--color-primary);"></i>
+                  Monthly Financial Activity &amp; Net Exposure
+                </h2>
+                <span class="card-subtitle">Collections settled against net new receivable exposure added per month</span>
+              </div>
+              <a href="pages/transactions.html" class="btn btn-sm btn-ghost">Open Ledger &rarr;</a>
+            </div>
+            <div class="card-body">
+              <div class="chart-canvas-wrapper chart-sm">
+                <canvas id="chart-monthly-activity"></canvas>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Bottom Split: Recent Transactions & Customers Requiring Attention -->
+        <section class="grid-asymmetric-main">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <h2 class="card-title">
+                  <i data-lucide="book-open" style="width:18px;height:18px;color:var(--color-primary);"></i>
+                  Recent Financial Transactions
+                </h2>
+                <span class="card-subtitle">Latest immutable postings across credit sales, payments, and adjustments</span>
+              </div>
+              <a href="pages/transactions.html" class="btn btn-sm btn-secondary">View Complete Ledger</a>
+            </div>
+            <div class="card-body-flush table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Reference</th>
+                    <th>Customer</th>
+                    <th>Type</th>
+                    <th class="text-right">Amount</th>
+                    <th>Date</th>
+                    <th>Status</th>
+                    <th class="text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="dashboard-recent-txns-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <h2 class="card-title">
+                  <i data-lucide="alert-triangle" style="width:18px;height:18px;color:var(--color-danger);"></i>
+                  Customers Requiring Attention
+                </h2>
+                <span class="card-subtitle">Accounts approaching/exceeding credit limits, overdue, or suspended</span>
+              </div>
+              <a href="pages/customers.html" class="btn btn-sm btn-ghost">All Customers</a>
+            </div>
+            <div class="card-body-flush attention-list" id="dashboard-attention-list"></div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Footer -->
+      <footer class="app-footer" id="app-footer"></footer>
+    </div>
+  </div>
+
+  <script src="{% static 'js/utils.js' %}" defer></script>
+  <script src="{% static 'js/mock-data.js' %}" defer></script>
+  <script src="{% static 'js/api.js' %}" defer></script>
+  <script src="{% static 'js/components/modals.js' %}" defer></script>
+  <script src="{% static 'js/navigation.js' %}" defer></script>
+  <script src="{% static 'js/pages/dashboard.js' %}" defer></script>
+  <script src="{% static 'js/app.js' %}" defer></script>
+</body>
+</html>
+

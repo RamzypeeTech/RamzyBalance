@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" fill="none">
+  <defs>
+    <linearGradient id="rbFavGrad" x1="0" y1="0" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#142B45"/>
+      <stop offset="55%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+    <linearGradient id="rbFavBeam" x1="8" y1="8" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#5EEAD4"/>
+      <stop offset="100%" stop-color="#93C5FD"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="40" height="40" rx="11" fill="url(#rbFavGrad)"/>
+  <path d="M22 10V32" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M15.5 32H28.5" stroke="white" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M11 15.5L22 13L33 15.5" stroke="url(#rbFavBeam)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M11 15.5L8.2 23.5H13.8L11 15.5Z" fill="#5EEAD4" fill-opacity="0.3" stroke="white" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M33 15.5L30.2 23.5H35.8L33 15.5Z" fill="#5EEAD4" fill-opacity="0.3" stroke="white" stroke-width="1.8" stroke-linejoin="round"/>
+  <circle cx="22" cy="10" r="2.5" fill="#5EEAD4"/>
+</svg>

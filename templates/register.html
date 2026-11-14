@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Create Organization Account — RamzyBalance Multi-Tenant Credit Engine</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'assets/icons/favicon.svg' %}" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{% static 'css/variables.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/main.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/layout.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/components.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/pages/auth.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/responsive.css' %}" />
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+</head>
+<body class="auth-page-body" data-page="register">
+  <div class="page-loading-overlay" id="page-loading-overlay" role="status" aria-live="polite">
+    <span class="page-loading-spinner" aria-hidden="true"></span>
+    <span class="page-loading-label">Loading your workspace…</span>
+  </div>
+  <header class="auth-mobile-topbar" id="auth-mobile-topbar">
+    <a href="index.html" class="brand-logo-link">
+      <div class="brand-mark" style="width:32px;height:32px;font-size:13px;" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 44 44" fill="none">
+          <path d="M22 8V34" stroke="white" stroke-width="3" stroke-linecap="round"/>
+          <path d="M14 34H30" stroke="white" stroke-width="3" stroke-linecap="round"/>
+          <path d="M9 15L22 12L35 15" stroke="#5EEAD4" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M9 15L6 24H12L9 15Z" fill="#5EEAD4" fill-opacity="0.35" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M35 15L32 24H38L35 15Z" fill="#5EEAD4" fill-opacity="0.35" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+          <circle cx="22" cy="8" r="2.8" fill="#5EEAD4"/>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <span class="brand-name" style="font-size:15px;">Ramzy<span style="color:#5EEAD4;">Balance</span></span>
+      </div>
+    </a>
+    <button type="button" class="auth-mobile-hamburger-btn" id="auth-hamburger-toggle" aria-label="Toggle Mobile Menu" aria-expanded="false">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="3" y1="6" x2="21" y2="6"></line>
+        <line x1="3" y1="12" x2="21" y2="12"></line>
+        <line x1="3" y1="18" x2="21" y2="18"></line>
+      </svg>
+    </button>
+  </header>
+  <nav class="auth-mobile-nav-drawer" id="auth-mobile-nav-drawer">
+    <a href="pages/dashboard.html" class="auth-mobile-nav-link"><span>Open Live Merchant Dashboard</span><span>&rarr;</span></a>
+    <a href="login.html" class="auth-mobile-nav-link"><span>Merchant Sign In</span></a>
+    <a href="register.html" class="auth-mobile-nav-link active"><span>Register New Organization</span></a>
+    <a href="onboarding.html" class="auth-mobile-nav-link"><span>Organization Onboarding</span></a>
+    <a href="forgot-password.html" class="auth-mobile-nav-link"><span>Forgot Password Recovery</span></a>
+  </nav>
+  <div class="auth-split-layout">
+    <aside class="auth-brand-panel">
+      <div class="auth-brand-header">
+        <a href="login.html" class="brand-logo-link">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 44 44" fill="none">
+              <path d="M22 8V34" stroke="white" stroke-width="3" stroke-linecap="round"/>
+              <path d="M14 34H30" stroke="white" stroke-width="3" stroke-linecap="round"/>
+              <path d="M9 15L22 12L35 15" stroke="#5EEAD4" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M9 15L6 24H12L9 15Z" fill="#5EEAD4" fill-opacity="0.35" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M35 15L32 24H38L35 15Z" fill="#5EEAD4" fill-opacity="0.35" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+              <circle cx="22" cy="8" r="2.8" fill="#5EEAD4"/>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-name">Ramzy<span style="color:#5EEAD4;">Balance</span></span>
+            <span class="brand-subtitle">MULTI-TENANT CREDIT ENGINE</span>
+          </div>
+        </a>
+      </div>
+
+      <div class="auth-brand-content">
+        <div class="auth-brand-badge">
+          <i data-lucide="building-2" style="width:14px;height:14px;"></i>
+          <span>Multi-Tenant Merchant Provisioning</span>
+        </div>
+        <h1 class="auth-brand-title">Launch Your Wholesale Credit &amp; Ledger Workspace in Minutes</h1>
+        <p class="auth-brand-desc">
+          Register your wholesale trading organization to establish customer credit limits, automate debt aging reports, and empower your cashiers with instant credit verification.
+        </p>
+
+        <ul class="auth-feature-list">
+          <li class="auth-feature-item">
+            <span class="auth-feature-icon"><i data-lucide="check"></i></span>
+            <span>Dedicated isolated ledger per wholesale business</span>
+          </li>
+          <li class="auth-feature-item">
+            <span class="auth-feature-icon"><i data-lucide="check"></i></span>
+            <span>Role-based access for Owners, Sales Managers &amp; Cashiers</span>
+          </li>
+          <li class="auth-feature-item">
+            <span class="auth-feature-icon"><i data-lucide="check"></i></span>
+            <span>Multi-currency support (NGN, KES, USD, GHS, GBP, ZAR)</span>
+          </li>
+        </ul>
+      </div>
+
+      <div class="auth-brand-footer">
+        &copy; 2026 RamzyBalance Financial Technologies.
+      </div>
+    </aside>
+
+    <main class="auth-form-panel">
+      <div class="auth-card">
+        <div class="auth-card-header">
+          <h2 class="auth-card-title">Register Wholesale Organization</h2>
+          <p class="auth-card-subtitle">Step 1 of 2: Create your principal administrator credentials.</p>
+        </div>
+
+        <form id="register-form" novalidate>
+          <div class="form-group mb-4">
+            <label for="reg-owner-name" class="form-label">
+              <span>Owner / Principal Administrator Full Name <span class="required-star">*</span></span>
+            </label>
+            <input
+              type="text"
+              id="reg-owner-name"
+              class="form-control"
+              placeholder="e.g., Alhaji Ibrahim Danladi"
+              required
+            />
+            <div class="form-error" id="reg-owner-error">Please enter your full name.</div>
+          </div>
+
+          <div class="form-group mb-4">
+            <label for="reg-org-name" class="form-label">
+              <span>Wholesale Organization / Trading Name <span class="required-star">*</span></span>
+            </label>
+            <input
+              type="text"
+              id="reg-org-name"
+              class="form-control"
+              placeholder="e.g., Danladi Bulk Commodities Ltd"
+              required
+            />
+            <div class="form-error" id="reg-org-error">Please enter your business trading name.</div>
+          </div>
+
+          <div class="form-grid mb-4">
+            <div class="form-group">
+              <label for="reg-email" class="form-label">
+                <span>Work Email <span class="required-star">*</span></span>
+              </label>
+              <input
+                type="email"
+                id="reg-email"
+                class="form-control"
+                placeholder="admin@company.com"
+                required
+              />
+              <div class="form-error" id="reg-email-error">Valid work email required.</div>
+            </div>
+
+            <div class="form-group">
+              <label for="reg-phone" class="form-label">
+                <span>Business Phone <span class="required-star">*</span></span>
+              </label>
+              <input
+                type="tel"
+                id="reg-phone"
+                class="form-control"
+                placeholder="+234 803 000 0000"
+                required
+              />
+              <div class="form-error" id="reg-phone-error">Valid phone number required.</div>
+            </div>
+          </div>
+
+          <div class="form-group mb-4">
+            <label for="reg-password" class="form-label">
+              <span>Master Password <span class="required-star">*</span></span>
+            </label>
+            <div class="password-input-wrapper">
+              <input
+                type="password"
+                id="reg-password"
+                class="form-control"
+                placeholder="Minimum 8 characters"
+                required
+              />
+              <button type="button" class="password-toggle-btn" data-toggle-password="reg-password" aria-label="Show or hide password">
+                <i data-lucide="eye" style="width:17px;height:17px;"></i>
+              </button>
+            </div>
+            <div class="form-error" id="reg-password-error">Password must be at least 8 characters.</div>
+          </div>
+
+          <div class="mb-6">
+            <label class="flex items-start gap-2 text-xs text-secondary" style="cursor:pointer;">
+              <input type="checkbox" id="reg-terms" style="margin-top:2px; accent-color:var(--color-secondary);" />
+              <span>I agree to the <a href="{% url 'terms' %}" target="_blank" rel="noopener">Terms &amp; Conditions</a> and acknowledge the <a href="{% url 'privacy' %}" target="_blank" rel="noopener">Privacy Policy</a>.</span>
+            </label>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-lg w-full">
+            <span>Continue to Organization Onboarding</span>
+            <i data-lucide="arrow-right"></i>
+          </button>
+        </form>
+
+        <div class="mt-6 text-center text-sm text-secondary" style="border-top:1px solid var(--color-border); padding-top:16px;">
+          Already have an organization workspace? <a href="login.html" class="font-semibold">Sign In &rarr;</a>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="{% static 'js/utils.js' %}" defer></script>
+  <script src="{% static 'js/mock-data.js' %}" defer></script>
+  <script src="{% static 'js/api.js' %}" defer></script>
+  <script src="{% static 'js/pages/auth.js' %}" defer></script>
+  <script src="{% static 'js/app.js' %}" defer></script>
+</body>
+</html>
+

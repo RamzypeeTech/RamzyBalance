@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customer 360° Credit Details — RamzyBalance Multi-Tenant Credit Engine</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'assets/icons/favicon.svg' %}" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{% static 'css/variables.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/main.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/layout.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/components.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/pages/ledger.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/responsive.css' %}" />
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+</head>
+<body data-page="customer-details">
+  <div class="page-loading-overlay" id="page-loading-overlay" role="status" aria-live="polite">
+    <span class="page-loading-spinner" aria-hidden="true"></span>
+    <span class="page-loading-label">Loading your workspace…</span>
+  </div>
+  <div class="app-shell">
+    <aside class="app-sidebar" id="app-sidebar"></aside>
+
+    <div class="app-main">
+      <header class="app-topbar" id="app-topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" id="mobile-drawer-open-btn" aria-label="Open Navigation Menu">
+            <svg class="hamburger-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="page-container">
+        <!-- Page Header & Prominent Actions -->
+        <div class="page-header">
+          <div class="page-header-info">
+            <div class="page-breadcrumb">
+              <a href="customers.html">Customers</a>
+              <span>/</span>
+              <span class="font-semibold text-primary">Customer 360° Credit Statement</span>
+            </div>
+            <h1 class="page-title">Customer Profile &amp; Ledger Statement</h1>
+            <div class="flex items-center gap-2 mt-1 flex-wrap">
+              <label for="customer-switcher-select" class="text-xs font-semibold text-secondary">Selected Account:</label>
+              <select id="customer-switcher-select" class="filter-select" style="min-width:280px;"></select>
+            </div>
+          </div>
+
+          <div class="page-header-actions">
+            <button type="button" class="btn btn-secondary" id="print-customer-stmt-btn">
+              <i data-lucide="printer"></i> Print Statement
+            </button>
+            <button type="button" class="btn btn-danger-outline" id="cust-toggle-suspend-btn">
+              <i data-lucide="ban"></i> Suspend Credit
+            </button>
+            <a href="credit-sales.html" class="btn btn-outline" id="cust-action-record-sale">
+              <i data-lucide="shopping-bag"></i> Create Credit Sale
+            </a>
+            <a href="payments.html" class="btn btn-teal" id="cust-action-record-payment">
+              <i data-lucide="wallet"></i> Record Payment
+            </a>
+          </div>
+        </div>
+
+        <!-- Customer 360 Profile Banner -->
+        <section class="customer-profile-banner" id="customer-profile-banner"></section>
+
+        <!-- 6 Customer Credit Metrics -->
+        <section class="kpi-grid-6" id="customer-metrics-grid" aria-label="Customer Financial Position"></section>
+
+        <!-- Tabbed Customer Transaction History -->
+        <section class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h2 class="card-title">
+                <i data-lucide="history" style="width:18px;height:18px;color:var(--color-primary);"></i>
+                Customer Transaction &amp; Ledger History
+              </h2>
+              <span class="card-subtitle">Complete chronological statement of credit sales, payments, and adjustments</span>
+            </div>
+            <span class="immutable-lock-tag">
+              <i data-lucide="lock"></i> Immutable Customer Statement
+            </span>
+          </div>
+
+          <!-- 4 Tabs: All Transactions, Credit Sales, Payments, Adjustments -->
+          <div class="tabs-nav" role="tablist">
+            <button type="button" class="tab-btn active" data-cust-tab="ALL" role="tab">
+              <span>All Transactions</span>
+              <span class="tab-count" id="tab-count-all">0</span>
+            </button>
+            <button type="button" class="tab-btn" data-cust-tab="Credit Sale" role="tab">
+              <span>Credit Sales</span>
+              <span class="tab-count" id="tab-count-sales">0</span>
+            </button>
+            <button type="button" class="tab-btn" data-cust-tab="Payment" role="tab">
+              <span>Payments</span>
+              <span class="tab-count" id="tab-count-payments">0</span>
+            </button>
+            <button type="button" class="tab-btn" data-cust-tab="Adjustment" role="tab">
+              <span>Adjustments</span>
+              <span class="tab-count" id="tab-count-adj">0</span>
+            </button>
+          </div>
+
+          <div class="card-body-flush table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Reference</th>
+                  <th>Date</th>
+                  <th>Type</th>
+                  <th>Description</th>
+                  <th class="text-right">Debit (+)</th>
+                  <th class="text-right">Credit (-)</th>
+                  <th class="text-right">Account Balance</th>
+                  <th class="text-right">Audit</th>
+                </tr>
+              </thead>
+              <tbody id="customer-txns-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <footer class="app-footer" id="app-footer"></footer>
+    </div>
+  </div>
+
+  <script src="{% static 'js/utils.js' %}" defer></script>
+  <script src="{% static 'js/mock-data.js' %}" defer></script>
+  <script src="{% static 'js/api.js' %}" defer></script>
+  <script src="{% static 'js/components/modals.js' %}" defer></script>
+  <script src="{% static 'js/navigation.js' %}" defer></script>
+  <script src="{% static 'js/pages/customer-details.js' %}" defer></script>
+  <script src="{% static 'js/app.js' %}" defer></script>
+</body>
+</html>
+

@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customer Management — RamzyBalance Multi-Tenant Credit Engine</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'assets/icons/favicon.svg' %}" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{% static 'css/variables.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/main.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/layout.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/components.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/pages/ledger.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/responsive.css' %}" />
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+</head>
+<body data-page="customers">
+  <div class="page-loading-overlay" id="page-loading-overlay" role="status" aria-live="polite">
+    <span class="page-loading-spinner" aria-hidden="true"></span>
+    <span class="page-loading-label">Loading your workspace…</span>
+  </div>
+  <div class="app-shell">
+    <aside class="app-sidebar" id="app-sidebar"></aside>
+
+    <div class="app-main">
+      <header class="app-topbar" id="app-topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" id="mobile-drawer-open-btn" aria-label="Open Navigation Menu">
+            <svg class="hamburger-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="page-container">
+        <!-- Page Header -->
+        <div class="page-header">
+          <div class="page-header-info">
+            <div class="page-breadcrumb">
+              <a href="dashboard.html">Overview</a>
+              <span>/</span>
+              <span class="font-semibold text-primary">Customer Directory</span>
+            </div>
+            <h1 class="page-title">Customer &amp; Credit Line Management</h1>
+            <p class="page-subtitle">
+              Manage wholesale trade accounts, credit limits, payment terms, and real-time receivable exposure.
+            </p>
+          </div>
+
+          <div class="page-header-actions">
+            <a href="pricing.html" class="btn btn-outline" id="customer-upgrade-plan-header-btn" style="display:none;">
+              <i data-lucide="zap"></i> Upgrade Plan
+            </a>
+            <button type="button" class="btn btn-secondary" id="export-customers-csv-btn">
+              <i data-lucide="download"></i> Export CSV
+            </button>
+            <button type="button" class="btn btn-primary" id="open-add-customer-btn">
+              <i data-lucide="user-plus"></i> Add New Customer
+            </button>
+          </div>
+        </div>
+
+        <!-- Subscription Customer Capacity & Limit Enforcement Bar -->
+        <div id="customer-subscription-limit-bar"></div>
+
+        <!-- 4 KPI Summary Cards -->
+        <section class="kpi-grid-4" id="customers-kpi-strip"></section>
+
+        <!-- Customer Directory Table Card -->
+        <section class="card">
+          <div class="filter-toolbar">
+            <div class="filter-group">
+              <div class="search-box">
+                <i data-lucide="search"></i>
+                <input
+                  type="search"
+                  id="customer-search-input"
+                  placeholder="Search by customer name, business, phone, or ID..."
+                  autocomplete="off"
+                />
+              </div>
+
+              <select id="customer-status-filter" class="filter-select" aria-label="Filter by Account Status">
+                <option value="ALL">All Account Statuses</option>
+                <option value="Active">Active (Good Standing)</option>
+                <option value="Approaching Limit">Approaching Credit Limit</option>
+                <option value="Overdue">Overdue Balance</option>
+                <option value="Credit Exceeded">Credit Limit Exceeded</option>
+                <option value="Suspended">Suspended Accounts</option>
+              </select>
+
+              <select id="customer-sort-select" class="filter-select" aria-label="Sort Customer Records">
+                <option value="balance_desc">Sort: Highest Outstanding Balance</option>
+                <option value="balance_asc">Sort: Lowest Outstanding Balance</option>
+                <option value="limit_desc">Sort: Highest Credit Limit</option>
+                <option value="used_desc">Sort: Highest Total Credit Used</option>
+                <option value="name_asc">Sort: Business Name (A–Z)</option>
+                <option value="name_desc">Sort: Business Name (Z–A)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="card-body-flush table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Customer Name</th>
+                  <th>Business Name</th>
+                  <th>Phone Number</th>
+                  <th class="text-right">Total Credit Used</th>
+                  <th class="text-right">Credit Limit</th>
+                  <th class="text-right">Outstanding Balance</th>
+                  <th>Account Status</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="customers-table-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="pagination-bar" id="customers-pagination"></div>
+        </section>
+      </main>
+
+      <footer class="app-footer" id="app-footer"></footer>
+    </div>
+  </div>
+
+  <!-- Add / Edit Customer Modal -->
+  <div class="modal-backdrop" id="customer-form-modal">
+    <div class="modal-dialog modal-lg" role="dialog" aria-modal="true" aria-labelledby="customer-modal-title">
+      <div class="modal-header">
+        <h3 class="modal-title" id="customer-modal-title">Add New Wholesale Customer</h3>
+        <button type="button" class="modal-close-btn" id="customer-modal-close" aria-label="Close modal">&times;</button>
+      </div>
+      <form id="customer-form" novalidate>
+        <div class="modal-body">
+          <input type="hidden" id="cust-id" />
+
+          <div class="form-grid mb-4">
+            <div class="form-group">
+              <label for="cust-full-name" class="form-label">
+                <span>Full Name (Primary Contact) <span class="required-star">*</span></span>
+              </label>
+              <input
+                type="text"
+                id="cust-full-name"
+                class="form-control"
+                placeholder="e.g., Alhaji Musa Danjuma"
+                required
+              />
+              <div class="form-error" id="cust-full-name-error">Full name is required (min 3 characters).</div>
+            </div>
+
+            <div class="form-group">
+              <label for="cust-business-name" class="form-label">
+                <span>Business / Company Name <span class="required-star">*</span></span>
+              </label>
+              <input
+                type="text"
+                id="cust-business-name"
+                class="form-control"
+                placeholder="e.g., Danjuma Superstores &amp; Sons"
+                required
+              />
+              <div class="form-error" id="cust-business-name-error">Business name is required.</div>
+            </div>
+          </div>
+
+          <div class="form-grid mb-4">
+            <div class="form-group">
+              <label for="cust-phone" class="form-label">
+                <span>Phone Number <span class="required-star">*</span></span>
+              </label>
+              <input
+                type="tel"
+                id="cust-phone"
+                class="form-control"
+                placeholder="+234 802 311 4490"
+                required
+              />
+              <div class="form-error" id="cust-phone-error">Please enter a valid phone number.</div>
+            </div>
+
+            <div class="form-group">
+              <label for="cust-email" class="form-label">
+                <span>Email Address</span>
+              </label>
+              <input
+                type="email"
+                id="cust-email"
+                class="form-control"
+                placeholder="purchasing@company.com"
+              />
+            </div>
+          </div>
+
+          <div class="form-group mb-4">
+            <label for="cust-address" class="form-label">
+              <span>Business / Delivery Address</span>
+            </label>
+            <input
+              type="text"
+              id="cust-address"
+              class="form-control"
+              placeholder="22 Daleko Market Road, Mushin, Lagos"
+            />
+          </div>
+
+          <div class="form-grid mb-4">
+            <div class="form-group">
+              <label for="cust-credit-limit" class="form-label">
+                <span>Approved Credit Limit <span class="required-star">*</span></span>
+              </label>
+              <div class="input-with-prefix">
+                <span class="input-prefix" id="cust-limit-prefix">₦</span>
+                <input
+                  type="number"
+                  id="cust-credit-limit"
+                  class="form-control"
+                  min="0"
+                  step="1000"
+                  required
+                />
+              </div>
+              <div class="form-error" id="cust-credit-limit-error">Please enter a valid non-negative credit limit.</div>
+            </div>
+
+            <div class="form-group">
+              <label for="cust-credit-terms" class="form-label">
+                <span>Credit Terms <span class="required-star">*</span></span>
+              </label>
+              <select id="cust-credit-terms" class="form-select">
+                <option value="7">Net 7 Days (Weekly Settlement)</option>
+                <option value="14" selected>Net 14 Days (Bi-Weekly Settlement)</option>
+                <option value="30">Net 30 Days (Monthly Corporate)</option>
+                <option value="45">Net 45 Days</option>
+                <option value="60">Net 60 Days</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="cust-notes" class="form-label">
+              <span>Additional Credit &amp; Trade Notes</span>
+            </label>
+            <textarea
+              id="cust-notes"
+              class="form-textarea"
+              placeholder="Enter guarantor references, preferred settlement bank, or dispatch instructions..."
+            ></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="customer-modal-cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary">
+            <i data-lucide="save"></i> Save Customer Profile
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="{% static 'js/utils.js' %}" defer></script>
+  <script src="{% static 'js/mock-data.js' %}" defer></script>
+  <script src="{% static 'js/api.js' %}" defer></script>
+  <script src="{% static 'js/components/modals.js' %}" defer></script>
+  <script src="{% static 'js/navigation.js' %}" defer></script>
+  <script src="{% static 'js/pages/customers.js' %}" defer></script>
+  <script src="{% static 'js/app.js' %}" defer></script>
+</body>
+</html>
+

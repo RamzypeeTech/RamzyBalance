@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Payment Management &amp; Receipts — RamzyBalance Multi-Tenant Credit Engine</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'assets/icons/favicon.svg' %}" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{% static 'css/variables.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/main.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/layout.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/components.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/pages/ledger.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/responsive.css' %}" />
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+</head>
+<body data-page="payments">
+  <div class="page-loading-overlay" id="page-loading-overlay" role="status" aria-live="polite">
+    <span class="page-loading-spinner" aria-hidden="true"></span>
+    <span class="page-loading-label">Loading your workspace…</span>
+  </div>
+  <div class="app-shell">
+    <aside class="app-sidebar" id="app-sidebar"></aside>
+
+    <div class="app-main">
+      <header class="app-topbar" id="app-topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" id="mobile-drawer-open-btn" aria-label="Open Navigation Menu">
+            <svg class="hamburger-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="page-container">
+        <!-- Page Header -->
+        <div class="page-header">
+          <div class="page-header-info">
+            <div class="page-breadcrumb">
+              <a href="dashboard.html">Overview</a>
+              <span>/</span>
+              <span class="font-semibold text-primary">Payments &amp; Collections</span>
+            </div>
+            <h1 class="page-title">Payment Recording &amp; Official Receipts</h1>
+            <p class="page-subtitle">
+              Record full or partial customer payments against specific invoices or general outstanding balances.
+            </p>
+          </div>
+
+          <div class="page-header-actions">
+            <a href="invoices.html" class="btn btn-secondary">
+              <i data-lucide="file-text"></i> View Unpaid Invoices
+            </a>
+            <a href="transactions.html" class="btn btn-outline">
+              <i data-lucide="book-open"></i> Open Ledger
+            </a>
+          </div>
+        </div>
+
+        <!-- Split Layout: Record Payment Form (Left) + Live Balance Calculator (Right) -->
+        <section class="grid-asymmetric-form">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <h2 class="card-title">
+                  <i data-lucide="wallet" style="width:18px;height:18px;color:var(--color-accent);"></i>
+                  Record Customer Payment
+                </h2>
+                <span class="card-subtitle">Supports full settlement, partial installments, and multi-invoice allocation</span>
+              </div>
+              <span class="badge badge-success">Instant Receipt</span>
+            </div>
+
+            <form id="record-payment-form" class="card-body" novalidate>
+              <div class="form-grid mb-4">
+                <div class="form-group">
+                  <label for="pay-customer-select" class="form-label">
+                    <span>Select Customer <span class="required-star">*</span></span>
+                  </label>
+                  <select id="pay-customer-select" class="form-select" required></select>
+                </div>
+
+                <div class="form-group">
+                  <label for="pay-outstanding-display" class="form-label">
+                    <span>Current Outstanding Balance</span>
+                  </label>
+                  <input type="text" id="pay-outstanding-display" class="form-control tabular-nums font-bold" readonly />
+                </div>
+
+                <div class="form-group form-col-full">
+                  <label for="pay-invoice-select" class="form-label">
+                    <span>Select Invoice (Optional — Leave blank for General Balance Allocation)</span>
+                  </label>
+                  <select id="pay-invoice-select" class="form-select"></select>
+                </div>
+
+                <div class="form-group">
+                  <div class="form-label">
+                    <label for="pay-amount">Payment Amount <span class="required-star">*</span></label>
+                    <div class="flex gap-1">
+                      <button type="button" class="badge badge-neutral" data-pay-preset="25" style="cursor:pointer;">25%</button>
+                      <button type="button" class="badge badge-neutral" data-pay-preset="50" style="cursor:pointer;">50%</button>
+                      <button type="button" class="badge badge-teal" data-pay-preset="100" style="cursor:pointer;">Pay Full</button>
+                    </div>
+                  </div>
+                  <div class="input-with-prefix">
+                    <span class="input-prefix" id="pay-currency-prefix">₦</span>
+                    <input
+                      type="number"
+                      id="pay-amount"
+                      class="form-control tabular-nums font-bold"
+                      min="1"
+                      step="0.01"
+                      placeholder="Enter amount received"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="pay-method" class="form-label">
+                    <span>Payment Method <span class="required-star">*</span></span>
+                  </label>
+                  <select id="pay-method" class="form-select" required>
+                    <option value="Bank Transfer" selected>Bank Transfer (NIP / RTGS / Wire)</option>
+                    <option value="POS">POS Terminal Card Settlement</option>
+                    <option value="Cash">Cash Deposit at Cashier Desk</option>
+                    <option value="Other">Other (Mobile Money / Clearing Cheque)</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label for="pay-date" class="form-label">
+                    <span>Payment Date <span class="required-star">*</span></span>
+                  </label>
+                  <input type="date" id="pay-date" class="form-control" required />
+                </div>
+
+                <div class="form-group">
+                  <label for="pay-reference" class="form-label">
+                    <span>Bank / POS Reference Number <span class="required-star">*</span></span>
+                  </label>
+                  <input
+                    type="text"
+                    id="pay-reference"
+                    class="form-control tabular-nums"
+                    placeholder="e.g., NIP-GTB-00948122"
+                    required
+                  />
+                </div>
+
+                <div class="form-group form-col-full">
+                  <label for="pay-notes" class="form-label">
+                    <span>Payment Notes / Narration</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="pay-notes"
+                    class="form-control"
+                    placeholder="e.g., Partial installment paid by store manager"
+                  />
+                </div>
+              </div>
+
+              <div class="flex justify-end gap-3 pt-3" style="border-top:1px solid var(--color-border);">
+                <button type="submit" class="btn btn-teal btn-lg">
+                  <i data-lucide="check-circle-2"></i>
+                  <span>Record Payment &amp; Generate Official Receipt</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Right: Live Balance & Allocation Preview -->
+          <aside class="card credit-verifier-card" id="payment-live-calculator"></aside>
+        </section>
+
+        <!-- Recorded Payments & Official Receipts Register -->
+        <section class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h2 class="card-title">
+                <i data-lucide="receipt" style="width:18px;height:18px;color:var(--color-primary);"></i>
+                Payment Receipts Register
+              </h2>
+              <span class="card-subtitle">All recorded customer payments with previous balance, amount received, remaining balance, and printable receipts</span>
+            </div>
+          </div>
+
+          <div class="filter-toolbar">
+            <div class="filter-group">
+              <div class="search-box">
+                <i data-lucide="search"></i>
+                <input
+                  type="search"
+                  id="pay-history-search"
+                  placeholder="Search by receipt number, customer, bank reference, or invoice..."
+                />
+              </div>
+
+              <select id="pay-method-filter" class="filter-select" aria-label="Filter by Payment Method">
+                <option value="ALL">All Payment Methods</option>
+                <option value="Bank Transfer">Bank Transfer</option>
+                <option value="POS">POS</option>
+                <option value="Cash">Cash</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="card-body-flush table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Receipt No.</th>
+                  <th>Payment Date</th>
+                  <th>Customer &amp; Allocation</th>
+                  <th>Method</th>
+                  <th class="text-right">Previous Balance</th>
+                  <th class="text-right">Amount Received</th>
+                  <th class="text-right">Remaining Balance</th>
+                  <th class="text-right">Receipt</th>
+                </tr>
+              </thead>
+              <tbody id="payments-history-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <footer class="app-footer" id="app-footer"></footer>
+    </div>
+  </div>
+
+  <script src="{% static 'js/utils.js' %}" defer></script>
+  <script src="{% static 'js/mock-data.js' %}" defer></script>
+  <script src="{% static 'js/api.js' %}" defer></script>
+  <script src="{% static 'js/components/modals.js' %}" defer></script>
+  <script src="{% static 'js/navigation.js' %}" defer></script>
+  <script src="{% static 'js/pages/payments.js' %}" defer></script>
+  <script src="{% static 'js/app.js' %}" defer></script>
+</body>
+</html>
+

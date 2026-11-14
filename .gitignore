@@ -1,0 +1,18 @@
+# Local databases and user data
+*.sqlite3
+db.sqlite3
+
+# Python / Django artifacts
+__pycache__/
+*.py[cod]
+*.log
+staticfiles/
+media/
+logs/
+
+# Environments and secrets
+venv/
+.venv/
+.env
+.env.*
+!.env.example

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Subscription &amp; Billing Dashboard — RamzyBalance Multi-Tenant Credit Engine</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'assets/icons/favicon.svg' %}" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{% static 'css/variables.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/main.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/layout.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/components.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/pages/ledger.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/responsive.css' %}" />
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+</head>
+<body data-page="subscription">
+  <div class="page-loading-overlay" id="page-loading-overlay" role="status" aria-live="polite">
+    <span class="page-loading-spinner" aria-hidden="true"></span>
+    <span class="page-loading-label">Loading your workspace…</span>
+  </div>
+  <div class="app-shell">
+    <aside class="app-sidebar" id="app-sidebar"></aside>
+
+    <div class="app-main">
+      <header class="app-topbar" id="app-topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" id="mobile-drawer-open-btn" aria-label="Open Navigation Menu">
+            <svg class="hamburger-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="page-container">
+        <!-- Page Header -->
+        <div class="page-header">
+          <div class="page-header-info">
+            <div class="page-breadcrumb">
+              <a href="dashboard.html">Overview</a>
+              <span>/</span>
+              <span class="font-semibold text-primary">Subscription &amp; Billing</span>
+            </div>
+            <h1 class="page-title">Subscription &amp; SaaS Billing Dashboard</h1>
+            <p class="page-subtitle">
+              Manage your organization's subscription tier, customer capacity usage, free trial countdown, and payment methods.
+            </p>
+          </div>
+          <div class="page-header-actions" id="subscription-header-actions">
+            <a href="pricing.html" class="btn btn-primary">
+              <i data-lucide="sparkles"></i>
+              <span>Compare Plans &amp; Pricing</span>
+            </a>
+            <a href="billing-history.html" class="btn btn-secondary">
+              <i data-lucide="receipt"></i>
+              <span>View Billing History</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Role-Based Access Notice Container -->
+        <div id="subscription-role-notice"></div>
+
+        <!-- Top KPI Cards: Current Plan, Monthly Price, Customer Usage, Billing / Trial Countdown -->
+        <section class="kpi-grid-4" id="subscription-kpi-grid"></section>
+
+        <!-- Main Grid: Left = Subscription Details & Action Controls, Right = Customer Usage & Limit Enforcement -->
+        <div class="dashboard-split-grid">
+          <!-- Subscription Plan Overview & Action Buttons -->
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Organization Subscription Overview</h2>
+                <p class="card-subtitle">Active billing cycle, renewal dates, trial tracking, and plan management controls</p>
+              </div>
+              <div id="sub-overview-badge"></div>
+            </div>
+            <div class="card-body" id="subscription-details-body"></div>
+          </section>
+
+          <!-- Customer Capacity Usage & Payment Method Card -->
+          <div style="display:flex; flex-direction:column; gap:var(--space-6);">
+            <section class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Subscription Customer Usage</h2>
+                  <p class="card-subtitle">Real-time customer quota enforcement across your organization</p>
+                </div>
+                <a href="customers.html" class="btn btn-xs btn-secondary">
+                  <i data-lucide="users"></i> View Customers
+                </a>
+              </div>
+              <div class="card-body" id="subscription-usage-body"></div>
+            </section>
+
+            <section class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Saved Billing Preference</h2>
+                  <p class="card-subtitle">The app stores your preferred payment channel; card details are not collected until a payment provider is connected.</p>
+                </div>
+              </div>
+              <div class="card-body" id="subscription-payment-method-body"></div>
+            </section>
+          </div>
+        </div>
+
+        <!-- Recent Billing Transactions Preview -->
+        <section class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Recent Subscription Billing Transactions</h2>
+              <p class="card-subtitle">Recent billing requests, confirmed receipts, and free-trial records for this organization</p>
+            </div>
+            <a href="billing-history.html" class="btn btn-sm btn-secondary">
+              <i data-lucide="external-link"></i> Full Billing History
+            </a>
+          </div>
+          <div class="table-container">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Payment Reference</th>
+                  <th>Subscription Plan</th>
+                  <th class="col-numeric">Amount (₦)</th>
+                  <th>Payment Date</th>
+                  <th>Payment Method</th>
+                  <th>Status</th>
+                  <th class="col-actions">Receipt</th>
+                </tr>
+              </thead>
+              <tbody id="sub-recent-billing-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <footer class="app-footer" id="app-footer"></footer>
+    </div>
+  </div>
+
+  <script src="{% static 'js/utils.js' %}" defer></script>
+  <script src="{% static 'js/mock-data.js' %}" defer></script>
+  <script src="{% static 'js/api.js' %}" defer></script>
+  <script src="{% static 'js/components/modals.js' %}" defer></script>
+  <script src="{% static 'js/navigation.js' %}" defer></script>
+  <script src="{% static 'js/pages/subscription.js' %}" defer></script>
+  <script src="{% static 'js/app.js' %}" defer></script>
+</body>
+</html>

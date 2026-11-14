@@ -1,0 +1,160 @@
+from collections import defaultdict
+from datetime import datetime, timedelta
+from decimal import Decimal
+
+from django.core.management.base import BaseCommand
+from django.db.models import F
+from django.utils import timezone
+
+from ledgerbook.models import Customer, InvoiceReminder, Organization
+from ledgerbook.views import (
+    DEFAULT_ORG_SETTINGS,
+    _customer_balance,
+    _invoice_summaries,
+    _send_customer_invoice_reminder,
+    _send_customer_payment_thank_you,
+)
+
+
+class Command(BaseCommand):
+    help = "Send weekly due customer payment reminders and invoice payment thank-you emails."
+
+    def handle(self, *args, **options):
+        now = timezone.now()
+        first_reminder_due = 0
+        followups_sent = 0
+        thank_yous_sent = 0
+        skipped_no_email = 0
+        skipped_preference = 0
+        failed = 0
+
+        for organization in Organization.objects.filter(onboarding_complete=True).iterator():
+            invoices = _invoice_summaries(organization)
+            invoices_by_id = {str(row["id"]): row for row in invoices}
+            settings_data = {**DEFAULT_ORG_SETTINGS, **(organization.app_settings or {})}
+            customers_by_id = Customer.objects.filter(organization=organization).in_bulk()
+            reminders = {
+                row.invoice_id: row
+                for row in InvoiceReminder.objects.filter(organization=organization).select_related("customer")
+            }
+
+            # Backfill outstanding invoices created before reminders were enabled.
+            for invoice_id, invoice in invoices_by_id.items():
+                if invoice_id in reminders:
+                    continue
+                customer_id = int(invoice["customerId"])
+                customer = customers_by_id.get(customer_id)
+                if customer is None:
+                    continue
+                owing = Decimal(str(invoice["remainingBalance"])) > 0
+                owing_since = datetime.fromisoformat(invoice["owingSince"])
+                reminder = InvoiceReminder.objects.create(
+                    organization=organization,
+                    customer=customer,
+                    invoice_id=invoice_id,
+                    owing_since=owing_since,
+                    next_reminder_at=owing_since + timedelta(days=7),
+                    is_active=owing,
+                    completed_at=None if owing else now,
+                    thank_you_sent_at=None if owing else now,
+                )
+                reminders[invoice_id] = reminder
+
+            # Reconcile paid, reopened, and adjusted invoices against the current ledger.
+            for invoice_id, reminder in reminders.items():
+                invoice = invoices_by_id.get(invoice_id)
+                if invoice is None:
+                    if reminder.is_active:
+                        reminder.is_active = False
+                        reminder.completed_at = reminder.completed_at or now
+                        reminder.save(update_fields=["is_active", "completed_at", "updated_at"])
+                    continue
+                owing = Decimal(str(invoice["remainingBalance"])) > 0
+                if owing and not reminder.is_active:
+                    reminder.is_active = True
+                    reminder.completed_at = None
+                    reminder.owing_since = now
+                    reminder.next_reminder_at = now + timedelta(days=7)
+                    reminder.save(update_fields=["is_active", "completed_at", "owing_since", "next_reminder_at", "updated_at"])
+                elif not owing and reminder.is_active:
+                    reminder.is_active = False
+                    reminder.completed_at = reminder.completed_at or now
+                    reminder.save(update_fields=["is_active", "completed_at", "updated_at"])
+
+            # Send an invoice thank-you once its balance reaches zero. This also retries
+            # a message that could not be delivered during the payment request.
+            thank_you_rows = InvoiceReminder.objects.filter(
+                organization=organization,
+                is_active=False,
+                completed_at__isnull=False,
+                thank_you_sent_at__isnull=True,
+            ).select_related("customer")
+            for reminder in thank_you_rows:
+                invoice = invoices_by_id.get(reminder.invoice_id)
+                if invoice is None or Decimal(str(invoice["remainingBalance"])) > 0:
+                    continue
+                total_paid = Decimal(str(invoice["amountPaid"]))
+                remaining_balance = _customer_balance(reminder.customer)["balance"]
+                if _send_customer_payment_thank_you(
+                    organization, reminder.customer, [reminder.invoice_id], total_paid, remaining_balance
+                ):
+                    reminder.thank_you_sent_at = now
+                    reminder.save(update_fields=["thank_you_sent_at", "updated_at"])
+                    thank_yous_sent += 1
+                else:
+                    failed += 1
+
+            if not settings_data.get("emailNotifications", True):
+                skipped_preference += InvoiceReminder.objects.filter(
+                    organization=organization, is_active=True, next_reminder_at__lte=now
+                ).count()
+                continue
+
+            due_rows = InvoiceReminder.objects.filter(
+                organization=organization,
+                is_active=True,
+                next_reminder_at__lte=now,
+            ).select_related("customer")
+            due_by_customer = defaultdict(list)
+            for reminder in due_rows:
+                due_by_customer[reminder.customer_id].append(reminder)
+
+            for customer_id, due_reminders in due_by_customer.items():
+                customer = due_reminders[0].customer
+                if not customer.is_active:
+                    continue
+                if not customer.email:
+                    skipped_no_email += 1
+                    continue
+
+                # One consolidated email per customer per cycle, including all current
+                # outstanding invoices, so multiple invoices do not cause email bursts.
+                outstanding = [
+                    row for row in invoices
+                    if str(row["customerId"]) == str(customer_id)
+                    and Decimal(str(row["remainingBalance"])) > 0
+                ]
+                if not outstanding:
+                    continue
+                if _send_customer_invoice_reminder(organization, customer, outstanding):
+                    first_reminder_due += sum(1 for row in due_reminders if row.reminder_count == 0)
+                    followups_sent += sum(1 for row in due_reminders if row.reminder_count > 0)
+                    outstanding_ids = [str(row["id"]) for row in outstanding]
+                    InvoiceReminder.objects.filter(
+                        organization=organization,
+                        customer_id=customer_id,
+                        invoice_id__in=outstanding_ids,
+                        is_active=True,
+                    ).update(
+                        last_reminder_at=now,
+                        next_reminder_at=now + timedelta(days=7),
+                        reminder_count=F("reminder_count") + 1,
+                    )
+                else:
+                    failed += 1
+
+        self.stdout.write(self.style.SUCCESS(
+            f"Reminder run complete: {first_reminder_due} first reminders, "
+            f"{followups_sent} follow-up invoice reminders, {thank_yous_sent} thank-you emails, "
+            f"{skipped_no_email} customers without email, {skipped_preference} preference skips, {failed} delivery failures."
+        ))

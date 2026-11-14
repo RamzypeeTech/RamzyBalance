@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Subscription Plans &amp; Pricing — RamzyBalance Multi-Tenant Credit Engine</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'assets/icons/favicon.svg' %}" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{% static 'css/variables.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/main.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/layout.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/components.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/pages/ledger.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/responsive.css' %}" />
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+</head>
+<body data-page="pricing">
+  <div class="page-loading-overlay" id="page-loading-overlay" role="status" aria-live="polite">
+    <span class="page-loading-spinner" aria-hidden="true"></span>
+    <span class="page-loading-label">Loading your workspace…</span>
+  </div>
+  <div class="app-shell">
+    <aside class="app-sidebar" id="app-sidebar"></aside>
+
+    <div class="app-main">
+      <header class="app-topbar" id="app-topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" id="mobile-drawer-open-btn" aria-label="Open Navigation Menu">
+            <svg class="hamburger-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="page-container">
+        <!-- Page Header -->
+        <div class="page-header">
+          <div class="page-header-info">
+            <div class="page-breadcrumb">
+              <a href="dashboard.html">Overview</a>
+              <span>/</span>
+              <a href="subscription.html">Subscription &amp; Billing</a>
+              <span>/</span>
+              <span class="font-semibold text-primary">Plans &amp; Pricing</span>
+            </div>
+            <h1 class="page-title">Transparent SaaS Plans &amp; Naira Pricing</h1>
+            <p class="page-subtitle">
+              Choose the right wholesale credit &amp; double-entry ledger tier for your organization. All prices are billed monthly in Nigerian Naira (₦) with zero hidden fees.
+            </p>
+          </div>
+          <div class="page-header-actions">
+            <button type="button" class="btn btn-primary" data-plan-action="upgrade" data-plan-id="pro">
+              <i data-lucide="zap"></i>
+              <span>Subscribe Now (₦15,000/mo)</span>
+            </button>
+            <a href="subscription.html" class="btn btn-secondary">
+              <i data-lucide="credit-card"></i>
+              <span>Subscription Dashboard</span>
+            </a>
+            <a href="billing-history.html" class="btn btn-secondary">
+              <i data-lucide="receipt"></i>
+              <span>Billing History</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Current Organization Subscription Status Strip -->
+        <div id="pricing-current-status-card" class="card"></div>
+
+        <!-- 3 Pricing Plan Cards -->
+        <section aria-label="Subscription Pricing Tiers">
+          <div class="pricing-grid-3" id="pricing-cards-container">
+            <!-- Card 1: Free Trial -->
+            <article class="pricing-card">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <h3 class="text-lg font-bold text-primary">Free Trial</h3>
+                  <span class="badge badge-info">30 Days Free &bull; Once Per Org</span>
+                </div>
+                <p class="text-xs text-secondary" style="min-height:34px;">Full access to all Pro Plan features for 30 days with zero commitment.</p>
+                <div class="pricing-price-block">
+                  <div class="pricing-amount">₦0</div>
+                  <div class="pricing-period">30 Days Duration &bull; No Payment Required</div>
+                </div>
+                <div class="pricing-limit-pill">
+                  <i data-lucide="users" style="width:15px;height:15px;color:var(--color-secondary);"></i>
+                  <span>Maximum <strong>25</strong> Active Customers</span>
+                </div>
+                <div class="text-xs font-semibold text-secondary uppercase tracking-wider mb-3">Included Capabilities:</div>
+                <ul class="pricing-feature-list">
+                  <li class="pricing-feature-item"><i data-lucide="check-circle-2"></i><span>Full access to all Pro Plan features during trial</span></li>
+                  <li class="pricing-feature-item"><i data-lucide="check-circle-2"></i><span>Manage up to 25 active wholesale customer accounts</span></li>
+                  <li class="pricing-feature-item"><i data-lucide="check-circle-2"></i><span>No payment or card required to activate trial</span></li>
+                  <li class="pricing-feature-item"><i data-lucide="check-circle-2"></i><span>Advanced financial analytics &amp; cash flow reporting</span></li>
+                  <li class="pricing-feature-item"><i data-lucide="check-circle-2"></i><span>Debt aging analysis (0–30, 31–60, 61–90, 90+ days)</span></li>
+                  <li class="pricing-feature-item"><i data-lucide="check-circle-2"></i><span>Staff &amp; role management (Owners, Managers, Cashiers)</span></li>
+                </ul>
+              </div>
+              <div>
+                <button type="button" class="btn btn-teal w-full" data-plan-action="activate-trial">
+                  <i data-lucide="sparkles"></i> Activate 30-Day Free Trial (₦0)
+                </button>
+              </div>
+            </article>
+
+            <!-- Card 2: Basic Plan -->
+            <article class="pricing-card">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <h3 class="text-lg font-bold text-primary">Basic</h3>
+                  <span class="badge badge-neutral">Essential Plan</span>
+                </div>
+                <p class="text-xs text-secondary" style="min-height:34px;">Essential credit sales, partial payments, and double-entry ledger for growing wholesalers.</p>
+                <div class="pricing-price-block">
+                  <div class="pricing-amount">₦7,000</div>
+                  <div class="pricing-period">per month &bull; Billed Monthly in NGN</div>
+                </div>
+                <div class="pricing-limit-pill">
+                  <i data-lucide="users" style="width:15px;height:15px;color:var(--color-secondary);"></i>
+                  <span>Maximum <strong>100</strong> Active Customers</span>
+                </div>
+                <div class="text-xs font-semibold text-secondary uppercase tracking-wider mb-3">Included Capabilities:</div>
+                <ul class="pricing-feature-list">
+                  <li class="pricing-feature-item"><i data-lucide="check-circle-2"></i><span>Maximum of 100 active wholesale customer accounts</span></li>
+                  <li class="pricing-feature-item"><i data-lucide="check-circle-2"></i><span>Customer management &amp; credit limit management</span></li>
+                  <li class="pricing-feature-item"><i data-lucide="check-circle-2"></i><span>Credit sales management &amp; Partial payments</span></li>
+                  <li class="pricing-feature-item"><i data-lucide="check-circle-2"></i><span>Double-entry immutable financial ledger</span></li>
+                  <li class="pricing-feature-item"><i data-lucide="check-circle-2"></i><span>Payment receipts &amp; Invoice management</span></li>
+                  <li class="pricing-feature-item"><i data-lucide="check-circle-2"></i><span>Standard financial dashboard &amp; reports</span></li>
+                </ul>
+              </div>
+              <div>
+                <button type="button" class="btn btn-primary w-full" data-plan-action="subscribe" data-plan-id="basic">
+                  <i data-lucide="credit-card"></i> Subscribe to Basic (₦7,000/mo)
+                </button>
+              </div>
+            </article>
+
+            <!-- Card 3: Pro Plan (Recommended) -->
+            <article class="pricing-card recommended">
+              <div class="pricing-badge-top">Recommended Plan</div>
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <h3 class="text-lg font-bold text-primary">Pro</h3>
+                  <span class="badge badge-success"><span class="badge-dot"></span>Most Popular</span>
+                </div>
+                <p class="text-xs text-secondary" style="min-height:34px;">Complete multi-branch wholesale credit governance, debt aging analytics, and staff role controls.</p>
+                <div class="pricing-price-block">
+                  <div class="pricing-amount">₦15,000</div>
+                  <div class="pricing-period">per month &bull; Billed Monthly in NGN</div>
+                </div>
+                <div class="pricing-limit-pill">
+                  <i data-lucide="users" style="width:15px;height:15px;color:var(--color-secondary);"></i>
+                  <span><strong>Unlimited</strong> Active Customers</span>
+                </div>
+                <div class="text-xs font-semibold text-secondary uppercase tracking-wider mb-3">Included Capabilities:</div>
+                <ul class="pricing-feature-list">
+                  <li class="pricing-feature-item"><i data-lucide="check-circle-2"></i><span>Everything included in Basic Plan</span></li>
+                  <li class="pricing-feature-item"><i data-lucide="check-circle-2"></i><span>Unlimited active wholesale customer accounts</span></li>
+                  <li class="pricing-feature-item"><i data-lucide="check-circle-2"></i><span>Advanced financial analytics &amp; cash flow reporting</span></li>
+                  <li class="pricing-feature-item"><i data-lucide="check-circle-2"></i><span>Debt aging analytics &amp; Customer credit insights</span></li>
+                  <li class="pricing-feature-item"><i data-lucide="check-circle-2"></i><span>Staff &amp; role management + Advanced notifications</span></li>
+                  <li class="pricing-feature-item"><i data-lucide="check-circle-2"></i><span>Advanced reporting &amp; Priority support</span></li>
+                </ul>
+              </div>
+              <div>
+                <button type="button" class="btn btn-primary w-full" data-plan-action="upgrade" data-plan-id="pro">
+                  <i data-lucide="zap"></i> Subscribe to Pro Plan (₦15,000/mo)
+                </button>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- Comprehensive Plan Feature Comparison Section -->
+        <section class="card mt-4 comparison-section-card">
+          <div class="card-header comparison-card-header">
+            <div>
+              <h2 class="card-title">Complete Plan Feature Comparison</h2>
+              <p class="card-subtitle">Compare customer limits, double-entry ledger capabilities, analytics, and multi-user permissions across tiers</p>
+            </div>
+            <span class="badge badge-info">Monthly Billing (₦ NGN)</span>
+          </div>
+          <div class="table-container table-responsive comparison-table-wrapper">
+            <table class="data-table comparison-table">
+              <thead>
+                <tr>
+                  <th class="comparison-feature-col">Platform Feature / Capability</th>
+                  <th>Free Trial (30 Days)</th>
+                  <th>Basic Plan (₦7,000/mo)</th>
+                  <th class="plan-col-pro">Pro Plan (₦15,000/mo) ★</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="comparison-feature-cell">
+                    <div class="font-semibold text-primary">Monthly Price</div>
+                    <div class="text-xs text-secondary">Billed in Nigerian Naira (₦)</div>
+                  </td>
+                  <td data-label="Free Trial (30 Days)" class="font-mono font-bold">₦0 (30 Days)</td>
+                  <td data-label="Basic Plan (₦7,000/mo)" class="font-mono font-bold">₦7,000 / month</td>
+                  <td data-label="Pro Plan (₦15,000/mo) ★" class="plan-col-pro font-mono font-bold text-secondary">₦15,000 / month</td>
+                </tr>
+                <tr>
+                  <td class="comparison-feature-cell">
+                    <div class="font-semibold text-primary">Maximum Active Customers</div>
+                    <div class="text-xs text-secondary">Wholesale trade accounts per organization</div>
+                  </td>
+                  <td data-label="Free Trial (30 Days)"><span class="badge badge-info">Up to 25 Customers</span></td>
+                  <td data-label="Basic Plan (₦7,000/mo)"><span class="badge badge-neutral">Up to 100 Customers</span></td>
+                  <td data-label="Pro Plan (₦15,000/mo) ★" class="plan-col-pro"><span class="badge badge-success">Unlimited Customers</span></td>
+                </tr>
+                <tr>
+                  <td class="comparison-feature-cell">
+                    <div class="font-semibold text-primary">Customer &amp; Credit Limit Management</div>
+                    <div class="text-xs text-secondary">Credit limits, utilization meters &amp; account status</div>
+                  </td>
+                  <td data-label="Free Trial (30 Days)"><span class="text-success font-semibold">✓ Included</span></td>
+                  <td data-label="Basic Plan (₦7,000/mo)"><span class="text-success font-semibold">✓ Included</span></td>
+                  <td data-label="Pro Plan (₦15,000/mo) ★" class="plan-col-pro"><span class="text-success font-semibold">✓ Included</span></td>
+                </tr>
+                <tr>
+                  <td class="comparison-feature-cell">
+                    <div class="font-semibold text-primary">Credit Sales, Invoices &amp; Partial Payments</div>
+                    <div class="text-xs text-secondary">Multi-installment debt settlements &amp; official receipts</div>
+                  </td>
+                  <td data-label="Free Trial (30 Days)"><span class="text-success font-semibold">✓ Included</span></td>
+                  <td data-label="Basic Plan (₦7,000/mo)"><span class="text-success font-semibold">✓ Included</span></td>
+                  <td data-label="Pro Plan (₦15,000/mo) ★" class="plan-col-pro"><span class="text-success font-semibold">✓ Included</span></td>
+                </tr>
+                <tr>
+                  <td class="comparison-feature-cell">
+                    <div class="font-semibold text-primary">Immutable Double-Entry Ledger &amp; Audit Trail</div>
+                    <div class="text-xs text-secondary">Automated Debit/Credit postings &amp; running balances</div>
+                  </td>
+                  <td data-label="Free Trial (30 Days)"><span class="text-success font-semibold">✓ Included</span></td>
+                  <td data-label="Basic Plan (₦7,000/mo)"><span class="text-success font-semibold">✓ Included</span></td>
+                  <td data-label="Pro Plan (₦15,000/mo) ★" class="plan-col-pro"><span class="text-success font-semibold">✓ Included</span></td>
+                </tr>
+                <tr>
+                  <td class="comparison-feature-cell">
+                    <div class="font-semibold text-primary">Standard Financial Dashboard &amp; Reports</div>
+                    <div class="text-xs text-secondary">Receivables summary, collections &amp; CSV exports</div>
+                  </td>
+                  <td data-label="Free Trial (30 Days)"><span class="text-success font-semibold">✓ Included</span></td>
+                  <td data-label="Basic Plan (₦7,000/mo)"><span class="text-success font-semibold">✓ Included</span></td>
+                  <td data-label="Pro Plan (₦15,000/mo) ★" class="plan-col-pro"><span class="text-success font-semibold">✓ Included</span></td>
+                </tr>
+                <tr>
+                  <td class="comparison-feature-cell">
+                    <div class="font-semibold text-primary">Advanced Financial &amp; Cash Flow Analytics</div>
+                    <div class="text-xs text-secondary">Collection velocity, cash flow projections &amp; trend insights</div>
+                  </td>
+                  <td data-label="Free Trial (30 Days)"><span class="text-success font-semibold">✓ Included in Trial</span></td>
+                  <td data-label="Basic Plan (₦7,000/mo)"><span class="text-muted">— Pro Only</span></td>
+                  <td data-label="Pro Plan (₦15,000/mo) ★" class="plan-col-pro"><span class="text-success font-semibold">✓ Included</span></td>
+                </tr>
+                <tr>
+                  <td class="comparison-feature-cell">
+                    <div class="font-semibold text-primary">Debt Aging Analytics (0–30, 31–60, 61–90, 90+ Days)</div>
+                    <div class="text-xs text-secondary">Granular overdue delinquency breakdown &amp; risk scoring</div>
+                  </td>
+                  <td data-label="Free Trial (30 Days)"><span class="text-success font-semibold">✓ Included in Trial</span></td>
+                  <td data-label="Basic Plan (₦7,000/mo)"><span class="text-muted">— Pro Only</span></td>
+                  <td data-label="Pro Plan (₦15,000/mo) ★" class="plan-col-pro"><span class="text-success font-semibold">✓ Included</span></td>
+                </tr>
+                <tr>
+                  <td class="comparison-feature-cell">
+                    <div class="font-semibold text-primary">Staff &amp; Role-Based Access Management</div>
+                    <div class="text-xs text-secondary">Assign Admin, Accountant, Cashier &amp; Sales Rep credentials</div>
+                  </td>
+                  <td data-label="Free Trial (30 Days)"><span class="text-success font-semibold">✓ Included in Trial</span></td>
+                  <td data-label="Basic Plan (₦7,000/mo)"><span class="text-muted">— Pro Only</span></td>
+                  <td data-label="Pro Plan (₦15,000/mo) ★" class="plan-col-pro"><span class="text-success font-semibold">✓ Included</span></td>
+                </tr>
+                <tr>
+                  <td class="comparison-feature-cell">
+                    <div class="font-semibold text-primary">Advanced Automated Notifications &amp; Priority Support</div>
+                    <div class="text-xs text-secondary">SMS/WhatsApp reminder hooks &amp; dedicated account support</div>
+                  </td>
+                  <td data-label="Free Trial (30 Days)"><span class="text-success font-semibold">✓ Included in Trial</span></td>
+                  <td data-label="Basic Plan (₦7,000/mo)"><span class="text-muted">Standard Support</span></td>
+                  <td data-label="Pro Plan (₦15,000/mo) ★" class="plan-col-pro"><span class="text-success font-semibold">✓ Priority 24/7 Support</span></td>
+                </tr>
+                <tr class="comparison-cta-row">
+                  <td class="comparison-feature-cell">
+                    <div class="font-bold text-primary">Select &amp; Activate Subscription</div>
+                    <div class="text-xs text-secondary">Instant backend-verified plan activation</div>
+                  </td>
+                  <td data-label="Free Trial (30 Days)">
+                    <button type="button" class="btn btn-sm btn-teal w-full" data-plan-action="activate-trial">
+                      <i data-lucide="sparkles"></i> Start 30-Day Trial (₦0)
+                    </button>
+                  </td>
+                  <td data-label="Basic Plan (₦7,000/mo)">
+                    <button type="button" class="btn btn-sm btn-secondary w-full" data-plan-action="subscribe" data-plan-id="basic">
+                      <i data-lucide="credit-card"></i> Subscribe Basic (₦7,000)
+                    </button>
+                  </td>
+                  <td data-label="Pro Plan (₦15,000/mo) ★" class="plan-col-pro">
+                    <button type="button" class="btn btn-sm btn-primary w-full" data-plan-action="upgrade" data-plan-id="pro">
+                      <i data-lucide="zap"></i> Subscribe Pro (₦15,000)
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <footer class="app-footer" id="app-footer"></footer>
+    </div>
+  </div>
+
+  <script src="{% static 'js/utils.js' %}" defer></script>
+  <script src="{% static 'js/mock-data.js' %}" defer></script>
+  <script src="{% static 'js/api.js' %}" defer></script>
+  <script src="{% static 'js/components/modals.js' %}" defer></script>
+  <script src="{% static 'js/navigation.js' %}" defer></script>
+  <script src="{% static 'js/pages/pricing.js' %}" defer></script>
+  <script src="{% static 'js/app.js' %}" defer></script>
+</body>
+</html>

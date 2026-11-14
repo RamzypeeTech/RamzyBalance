@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Goods &amp; Inventory Management — RamzyBalance Multi-Tenant Credit Engine</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'assets/icons/favicon.svg' %}" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{% static 'css/variables.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/main.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/layout.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/components.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/pages/ledger.css' %}" />
+  <link rel="stylesheet" href="{% static 'css/responsive.css' %}" />
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+</head>
+<body data-page="inventory" data-currency="{{ inventory_currency|default:'NGN' }}">
+  <div class="page-loading-overlay" id="page-loading-overlay" role="status" aria-live="polite">
+    <span class="page-loading-spinner" aria-hidden="true"></span>
+    <span class="page-loading-label">Loading your workspace…</span>
+  </div>
+  <div class="app-shell">
+    <aside class="app-sidebar" id="app-sidebar"></aside>
+
+    <div class="app-main">
+      <header class="app-topbar" id="app-topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" id="mobile-drawer-open-btn" aria-label="Open Navigation Menu">
+            <svg class="hamburger-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="page-container">
+        <!-- Page Header -->
+        <div class="page-header">
+          <div class="page-header-info">
+            <div class="page-breadcrumb">
+              <a href="dashboard.html">Overview</a>
+              <span>/</span>
+              <span class="font-semibold text-primary">Inventory &amp; Goods</span>
+            </div>
+            <h1 class="page-title">Goods &amp; Inventory Management</h1>
+            <p class="page-subtitle">
+              Track wholesale product quantities, add or remove stock, monitor low-stock thresholds, and restock out-of-stock goods.
+            </p>
+          </div>
+
+          <div class="page-header-actions">
+            <button type="button" class="btn btn-secondary" id="export-inventory-csv-btn">
+              <i data-lucide="download"></i>
+              <span>Export Inventory CSV</span>
+            </button>
+            <button type="button" class="btn btn-primary" id="open-add-goods-btn">
+              <i data-lucide="plus-circle"></i>
+              <span>Add Goods</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 4 Inventory Summary KPI Cards: Total Goods, Total Stock Quantity, Low Stock, Out of Stock -->
+        <section class="kpi-grid-4" id="inventory-kpi-grid" aria-label="Inventory Summary Metrics"></section>
+
+        <!-- Dedicated Alerts Grid: Out of Stock View & Low Stock View -->
+        <div class="grid-2-col" id="inventory-alerts-grid">
+          <!-- Out of Stock View (quantity === 0) -->
+          <section class="card" id="out-of-stock-card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <h2 class="card-title">
+                  <i data-lucide="alert-octagon" style="width:18px;height:18px;color:var(--color-danger);"></i>
+                  Out of Stock Goods
+                </h2>
+                <span class="card-subtitle">Products with 0 available quantity requiring immediate restock</span>
+              </div>
+              <span class="badge badge-danger" id="out-of-stock-badge">0 Out of Stock</span>
+            </div>
+            <div class="card-body" id="out-of-stock-list"></div>
+          </section>
+
+          <!-- Low Stock View (0 < quantity <= low_stock_threshold) -->
+          <section class="card" id="low-stock-card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <h2 class="card-title">
+                  <i data-lucide="alert-triangle" style="width:18px;height:18px;color:var(--color-warning);"></i>
+                  Low Stock Goods
+                </h2>
+                <span class="card-subtitle">Products at or below their configured low-stock threshold</span>
+              </div>
+              <span class="badge badge-warning" id="low-stock-badge">0 Low Stock</span>
+            </div>
+            <div class="card-body" id="low-stock-list"></div>
+          </section>
+        </div>
+
+        <!-- Complete Goods / Inventory Register -->
+        <section class="card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h2 class="card-title">
+                <i data-lucide="package" style="width:18px;height:18px;color:var(--color-primary);"></i>
+                All Goods &amp; Inventory Catalog
+              </h2>
+              <span class="card-subtitle">Click any product to inspect full details and stock movement history, or use +Stock / -Stock to adjust quantities</span>
+            </div>
+            <div class="text-xs font-semibold text-secondary" id="inventory-count-label">Showing 0 goods</div>
+          </div>
+
+          <!-- Instant Search & Status Filters Toolbar -->
+          <div class="filter-toolbar">
+            <div class="filter-group" style="flex: 1; flex-wrap: wrap;">
+              <div class="search-box" style="min-width: 240px; flex: 1;">
+                <i data-lucide="search" class="search-box-icon"></i>
+                <input
+                  type="search"
+                  id="inv-search-input"
+                  placeholder="Search by product name, SKU, or category..."
+                  aria-label="Search Goods by Name, SKU, or Category"
+                />
+              </div>
+
+              <div class="segmented-control" id="inv-status-tabs" role="tablist" aria-label="Filter by Stock Status">
+                <button type="button" class="segmented-btn active" data-inv-status="ALL">All</button>
+                <button type="button" class="segmented-btn" data-inv-status="in_stock">In Stock</button>
+                <button type="button" class="segmented-btn" data-inv-status="low_stock">Low Stock</button>
+                <button type="button" class="segmented-btn" data-inv-status="out_of_stock">Out of Stock</button>
+              </div>
+
+              <select id="inv-category-filter" class="filter-select" aria-label="Filter by Category">
+                <option value="ALL">All Categories</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Responsive Inventory Table / Mobile Cards -->
+          <div class="table-container table-responsive">
+            <table class="data-table inventory-table">
+              <thead>
+                <tr>
+                  <th>Product / Goods Name</th>
+                  <th>SKU / Code</th>
+                  <th>Category</th>
+                  <th class="text-right">Selling Price</th>
+                  <th class="text-right">Cost Price</th>
+                  <th>Current Quantity</th>
+                  <th>Low Stock Threshold</th>
+                  <th>Stock Status</th>
+                  <th>Date Added</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="inventory-table-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <footer class="app-footer" id="app-footer"></footer>
+    </div>
+  </div>
+
+  <!-- Dedicated Inventory Modal Container -->
+  <div class="modal-backdrop" id="inventory-modal-backdrop"></div>
+
+  <script src="{% static 'js/utils.js' %}" defer></script>
+  <script src="{% static 'js/mock-data.js' %}" defer></script>
+  <script src="{% static 'js/api.js' %}" defer></script>
+  <script src="{% static 'js/components/modals.js' %}" defer></script>
+  <script src="{% static 'js/navigation.js' %}" defer></script>
+  <script src="{% static 'js/pages/inventory.js' %}" defer></script>
+  <script src="{% static 'js/app.js' %}" defer></script>
+</body>
+</html>
+
