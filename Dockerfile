@@ -16,7 +16,11 @@ RUN /app/.venv/bin/python -m pip install --no-cache-dir --upgrade pip \
 
 COPY . /app
 
-RUN /app/.venv/bin/python manage.py collectstatic --noinput
+# Collect with production settings so WhiteNoise's compressed static storage is active.
+RUN DJANGO_DEBUG=False \
+    DJANGO_SECRET_KEY=container-build-static-check-only \
+    /app/.venv/bin/python manage.py collectstatic --noinput \
+    && test -f /app/staticfiles/css/main.css
 
 EXPOSE 8000
 
