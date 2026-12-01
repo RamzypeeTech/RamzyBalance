@@ -150,3 +150,18 @@
   font-size: var(--text-xs);
   background-color: var(--color-surface);
 }
+.dashboard-cashflow-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.dashboard-daily-sales-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.dashboard-cashflow-kpi { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+.dashboard-expense-form, .dashboard-expense-list-card { min-width: 0; }
+.dashboard-expense-form .card-body { padding: 18px; }
+.dashboard-expense-workspace { align-items: start; }
+.dashboard-pro-upsell { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+#dashboard-expense-list .table-cell-sub { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 800px) { .dashboard-expense-workspace { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  .dashboard-cashflow-summary { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .dashboard-daily-sales-summary { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-pro-upsell { align-items: stretch; flex-direction: column; }
+  #dashboard-cashflow-month-filter { min-width: 0 !important; }
+}

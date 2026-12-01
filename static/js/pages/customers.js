@@ -326,6 +326,8 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
       if (!tbody) return;
 
       const org = App.API.getActiveOrg();
+      const subscription = App.API.getCurrentSubscription ? App.API.getCurrentSubscription() : {};
+      const hasBasicEntitlements = ['basic', 'pro'].includes(subscription.plan_id) && subscription.status === 'active';
       const filtered = this.getFilteredCustomers();
       const total = filtered.length;
       const totalPages = Math.max(1, Math.ceil(total / this.pageSize));
@@ -402,6 +404,8 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
                   <a href="payments.html?customer=${encodeURIComponent(c.id)}" class="btn btn-sm btn-teal" title="Record Payment">
                     <i data-lucide="wallet"></i>
                   </a>
+                  ${hasBasicEntitlements ? `<button type="button" class="btn btn-sm btn-outline" data-whatsapp-statement="${Utils.escapeHtml(c.id)}" title="Send statement on WhatsApp"><i data-lucide="file-text"></i><span class="sr-only">Statement</span></button>
+                  ${c.outstandingBalance > 0 && c.status === 'Overdue' ? `<button type="button" class="btn btn-sm btn-outline" data-whatsapp-reminder="${Utils.escapeHtml(c.id)}" title="Remind on WhatsApp"><i data-lucide="message-circle"></i><span class="sr-only">Remind</span></button>` : ''}` : ''}
                 </div>
               </td>
             </tr>
@@ -416,6 +420,12 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
           const cust = App.API.getCustomerById(cid);
           if (cust) this.openCustomerModal(cust);
         });
+      });
+      tbody.querySelectorAll('[data-whatsapp-statement]').forEach(btn => {
+        btn.addEventListener('click', () => this.openWhatsAppMessage(btn.getAttribute('data-whatsapp-statement'), 'statement'));
+      });
+      tbody.querySelectorAll('[data-whatsapp-reminder]').forEach(btn => {
+        btn.addEventListener('click', () => this.openWhatsAppMessage(btn.getAttribute('data-whatsapp-reminder'), 'reminder'));
       });
 
       // Render Pagination
@@ -450,6 +460,48 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
       }
 
       Utils.refreshIcons();
+    },
+
+    openWhatsAppMessage(customerId, messageType) {
+      const org = App.API.getActiveOrg();
+      const customer = App.API.getCustomerById(customerId);
+      if (!customer) return;
+      const digits = String(customer.phone || '').replace(/\D/g, '');
+      if (!digits) {
+        Utils.showToast('Add a customer phone number before opening WhatsApp.', 'warning');
+        return;
+      }
+      let phone = digits;
+      if (!String(customer.phone || '').trim().startsWith('+')) {
+        const countryCode = { Nigeria: '234', Ghana: '233', Kenya: '254', 'South Africa': '27', 'United Kingdom': '44', 'United States': '1' }[org.country] || '234';
+        if (phone.startsWith('0')) phone = `${countryCode}${phone.slice(1)}`;
+        else if (!phone.startsWith(countryCode) && phone.length <= 10) phone = `${countryCode}${phone}`;
+      }
+
+      const currency = org.currency || 'NGN';
+      const money = amount => Utils.formatCurrency(Number(amount || 0), currency);
+      let message;
+      if (messageType === 'statement') {
+        const allEntries = (org.transactions || []).filter(row => String(row.customerId) === String(customer.id));
+        const entries = allEntries.slice(0, 20).reverse();
+        const recordedNet = allEntries.reduce((sum, row) => sum + Number(row.debit || 0) - Number(row.credit || 0), 0);
+        const openingDebt = Math.max(0, Number(customer.outstandingBalance || 0) - recordedNet);
+        const activity = entries.map(row => {
+          const credit = Number(row.debit || 0);
+          const payment = Number(row.credit || 0);
+          const detail = credit > 0 ? `Goods/credit ${money(credit)}` : `Payment ${money(payment)}`;
+          return `• ${row.date || ''}: ${detail} — ${row.description || row.reference || ''}`;
+        }).join('\n');
+        message = `Hello ${customer.fullName || customer.businessName}, here is your statement of account with ${org.name}.\n\nPrevious debt / opening balance: ${money(openingDebt)}\n${allEntries.length > entries.length ? `Recent activity (last ${entries.length} of ${allEntries.length} entries):\n` : ''}${activity || 'No account activity recorded.'}\n\nCredit goods recorded: ${money(customer.totalPurchases)}\nPayments recorded: ${money(customer.totalPayments)}\nCurrent balance owing: ${money(customer.outstandingBalance)}\n\nPlease contact us if you have already paid or need us to check any entry.\n${org.name} • ${org.phone}`;
+      } else {
+        const today = new Date(`${Utils.getTodayISO()}T00:00:00Z`);
+        const unpaid = (org.invoices || []).filter(row => String(row.customerId) === String(customer.id) && Number(row.remainingBalance) > 0);
+        const earliestDue = unpaid.map(row => row.dueDate).filter(Boolean).sort()[0];
+        const overdueDays = earliestDue ? Math.max(1, Math.floor((today - new Date(`${earliestDue}T00:00:00Z`)) / 86400000)) : 0;
+        const bank = [org.settings.bankName, org.settings.bankAccountName, org.settings.bankAccountNumber].filter(Boolean);
+        message = `Hello ${customer.fullName || customer.businessName}, this is a polite payment reminder from ${org.name}. Your outstanding balance is ${money(customer.outstandingBalance)}${overdueDays ? ` and is ${overdueDays} day(s) overdue` : ''}.${bank.length ? `\n\nBank payment details:\n${bank.join('\n')}` : ''}\n\nPlease let us know once payment is made. Thank you.`;
+      }
+      window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
     },
 
     openCustomerModal(customer = null) {

@@ -1,0 +1,13 @@
+{% extends 'public/base.html' %}
+{% block title %}Something went wrong — RamzyBalance{% endblock %}
+{% block content %}
+<section class="page-hero centered" role="alert">
+  <span class="eyebrow">SERVER ERROR</span>
+  <h1>We couldn’t complete that request.</h1>
+  <p>Your records have not been intentionally changed by this error. Please try again in a moment.</p>
+  <div class="hero-actions" style="justify-content:center">
+    <a class="button" href="{% url 'index' %}">Return to RamzyBalance</a>
+    <a class="button secondary" href="{% url 'public-page' page='contact' %}">Contact support</a>
+  </div>
+</section>
+{% endblock %}

@@ -8,6 +8,17 @@
 window.LedgerApp = window.LedgerApp || {};
 window.LedgerApp.Pages = window.LedgerApp.Pages || {};
 
+// All application templates share this theme controller; the public site loads
+// it directly because it does not use the workspace application bootstrapper.
+if (!document.querySelector('script[data-theme-controller]')) {
+  const themeController = document.createElement('script');
+  const appScript = document.currentScript;
+  themeController.src = appScript ? new URL('theme.js', appScript.src).href : '/static/js/theme.js';
+  themeController.defer = true;
+  themeController.dataset.themeController = 'true';
+  document.head.appendChild(themeController);
+}
+
 (function (App) {
   'use strict';
 
@@ -18,6 +29,16 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
     if (label) label.textContent = message;
     overlay.classList.remove('is-hidden');
   }
+
+  function hideLoadingOverlay() {
+    const overlay = document.getElementById('page-loading-overlay');
+    if (!overlay) return;
+    overlay.classList.add('is-hidden');
+    window.setTimeout(() => overlay.remove(), 220);
+  }
+
+  // Never leave the user behind a page-wide loader when a slow API request hangs.
+  window.setTimeout(hideLoadingOverlay, 3000);
 
   function addWhatsAppSupportButton() {
     if (document.getElementById('whatsapp-support-fab')) return;
@@ -67,11 +88,7 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
     } catch (error) {
       console.error('Page initialization failed:', error);
     } finally {
-      const overlay = document.getElementById('page-loading-overlay');
-      if (overlay) {
-        overlay.classList.add('is-hidden');
-        window.setTimeout(() => overlay.remove(), 220);
-      }
+      hideLoadingOverlay();
     }
   }
 

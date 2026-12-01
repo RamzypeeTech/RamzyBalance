@@ -32,14 +32,33 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
   const DEFAULT_UNITS = [
     'Bags',
     'Cartons',
+    'Grams',
+    'Kilograms',
+    'Milligrams',
+    'Tonnes',
+    'Litres',
+    'Millilitres',
     'Kegs',
     'Packs',
     'Crates',
     'Sacks',
     'Rolls',
     'Pieces',
-    'Tons'
+    'Tons',
+    'Dozens',
+    'Bottles',
+    'Boxes',
+    'Sets'
   ];
+
+  const CUSTOM_UNIT_VALUE = '__custom_unit__';
+  const unitOptions = (selected = '') => {
+    const customSelected = selected === CUSTOM_UNIT_VALUE || (selected && !DEFAULT_UNITS.includes(selected));
+    const knownSelected = customSelected ? '' : selected;
+    const options = Array.from(new Set([...DEFAULT_UNITS, knownSelected].filter(Boolean)));
+    return options.map(unit => `<option value="${Utils.escapeHtml(unit)}" ${unit === knownSelected ? 'selected' : ''}>${Utils.escapeHtml(unit)}</option>`).join('') +
+      `<option value="${CUSTOM_UNIT_VALUE}" ${customSelected ? 'selected' : ''}>Custom unit…</option>`;
+  };
 
   const InventoryPage = {
     searchQuery: '',
@@ -155,7 +174,49 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
       this.renderOutOfStockView();
       this.renderLowStockView();
       this.renderGoodsTable();
+      await this.renderProLocations();
       Utils.refreshIcons();
+    },
+
+    async renderProLocations() {
+      let panel = document.getElementById('pro-inventory-locations');
+      if (!panel) {
+        panel = document.createElement('section');
+        panel.id = 'pro-inventory-locations';
+        panel.style.margin = '22px 0';
+        const alerts = document.getElementById('inventory-alerts-grid');
+        if (alerts) alerts.insertAdjacentElement('afterend', panel);
+        else (document.querySelector('main') || document.body).appendChild(panel);
+      }
+      const subscription = App.API.getCurrentSubscription ? App.API.getCurrentSubscription() : {};
+      if (subscription.plan_id !== 'pro' || subscription.status !== 'active') {
+        panel.innerHTML = `<div class="card"><div class="card-body"><h2 class="card-title">Multi-location stock · Pro</h2><p class="text-secondary">Create warehouse and branch locations, split stock between them, and log transfers with Pro.</p><a class="btn btn-primary" href="pricing.html">Upgrade to Pro</a></div></div>`;
+        return;
+      }
+      try {
+        const [locations, transfers] = await Promise.all([
+          App.API.drfRequest('/api/pro/inventory/locations/'),
+          App.API.drfRequest('/api/pro/inventory/transfers/')
+        ]);
+        const products = App.API.getActiveOrg().inventory || [];
+        const locationOptions = (locations || []).map(row => `<option value="${row.id}">${Utils.escapeHtml(row.name)}</option>`).join('');
+        const productOptions = products.map(row => `<option value="${row.id}">${Utils.escapeHtml(row.name)} (${Utils.escapeHtml(row.sku || 'No SKU')})</option>`).join('');
+        const stockTable = (locations || []).map(location => `<tr><td><strong>${Utils.escapeHtml(location.name)}</strong><div class="text-xs text-secondary">${Utils.escapeHtml(location.address || '')}</div></td><td>${(location.stock || []).map(row => `${Utils.escapeHtml(row.product)}: ${row.quantity} ${Utils.escapeHtml(row.unit)}`).join('<br>') || 'No stock recorded'}</td></tr>`).join('') || '<tr><td colspan="2">No active locations found.</td></tr>';
+        const transferTable = (transfers || []).slice(0, 20).map(row => `<tr><td>${Utils.escapeHtml(row.created_at.slice(0, 10))}</td><td>${Utils.escapeHtml(row.product)}</td><td>${Utils.escapeHtml(row.source)} → ${Utils.escapeHtml(row.destination)}</td><td>${row.quantity}</td><td>${Utils.escapeHtml(row.actor)}</td></tr>`).join('') || '<tr><td colspan="5">No transfers recorded.</td></tr>';
+        panel.innerHTML = `<div class="card"><div class="card-header"><div><h2 class="card-title">Warehouse and branch stock</h2><p class="text-xs text-secondary">Stock transfers preserve the business-wide total and record who moved each quantity.</p></div></div><div class="card-body"><form id="pro-location-form" class="form-grid mb-4"><div class="form-group"><label class="form-label">New location name</label><input name="name" class="form-control" placeholder="Warehouse / Branch" required maxlength="120"></div><div class="form-group"><label class="form-label">Address (optional)</label><input name="address" class="form-control" maxlength="300"></div><div class="form-group"><button class="btn btn-secondary" type="submit">Add Location</button></div></form><form id="pro-stock-transfer-form" class="form-grid mb-4"><div class="form-group"><label class="form-label">Product</label><select name="product_id" class="form-select" required>${productOptions}</select></div><div class="form-group"><label class="form-label">From</label><select name="source_id" class="form-select" required>${locationOptions}</select></div><div class="form-group"><label class="form-label">To</label><select name="destination_id" class="form-select" required>${locationOptions}</select></div><div class="form-group"><label class="form-label">Quantity</label><input name="quantity" type="number" min="0.001" step="0.001" class="form-control" required></div><div class="form-group"><label class="form-label">Note (optional)</label><input name="note" maxlength="300" class="form-control"></div><div class="form-group"><button class="btn btn-primary" type="submit" ${!products.length || locations.length < 2 ? 'disabled' : ''}>Record Stock Transfer</button></div></form><div class="grid-2-col"><div class="table-responsive"><table class="data-table"><thead><tr><th>Location</th><th>Stock on hand</th></tr></thead><tbody>${stockTable}</tbody></table></div><div class="table-responsive"><table class="data-table"><thead><tr><th>Date</th><th>Product</th><th>Route</th><th>Qty</th><th>By</th></tr></thead><tbody>${transferTable}</tbody></table></div></div></div></div>`;
+        document.getElementById('pro-location-form').addEventListener('submit', async event => {
+          event.preventDefault();
+          try { await App.API.drfRequest('/api/pro/inventory/locations/', { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(event.currentTarget).entries())) }); await this.renderProLocations(); }
+          catch (error) { Utils.showToast(error.message || 'Location could not be added.', 'danger'); }
+        });
+        document.getElementById('pro-stock-transfer-form').addEventListener('submit', async event => {
+          event.preventDefault();
+          try { await App.API.drfRequest('/api/pro/inventory/transfers/', { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(event.currentTarget).entries())) }); await this.renderAll(); Utils.showToast('Stock transfer recorded.', 'success'); }
+          catch (error) { Utils.showToast(error.message || 'Stock transfer could not be recorded.', 'danger'); }
+        });
+      } catch (error) {
+        panel.innerHTML = `<div class="card"><div class="card-body"><h2 class="card-title">Multi-location stock could not load</h2><p class="text-secondary">${Utils.escapeHtml(error.message || 'Reload this page to retry.')}</p></div></div>`;
+      }
     },
 
     populateCategoryFilter() {
@@ -211,9 +272,11 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
             <span class="kpi-label">Total Stock Quantity</span>
             <div class="kpi-icon kpi-icon-teal"><i data-lucide="layers"></i></div>
           </div>
-          <div class="kpi-value tabular-nums">${summary.totalStockQuantity.toLocaleString()}</div>
+          <div class="kpi-value tabular-nums inventory-unit-totals">${Object.entries(summary.stockByUnit || {}).length
+            ? Object.entries(summary.stockByUnit).map(([unit, quantity]) => `<span>${quantity.toLocaleString(undefined, { maximumFractionDigits: 3 })} ${Utils.escapeHtml(unit)}</span>`).join('<span class="inventory-unit-separator">·</span>')
+            : '0'}</div>
           <div class="kpi-meta">
-            <span class="text-secondary">Combined units across all goods</span>
+            <span class="text-secondary">Stock totals grouped by each product’s unit</span>
           </div>
         </article>
 
@@ -623,7 +686,7 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
                       id="inv-add-quantity"
                       class="form-control tabular-nums font-bold"
                       min="0"
-                      step="1"
+                      step="0.001"
                       value="50"
                       placeholder="e.g., 50"
                       required
@@ -636,9 +699,10 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
                       <span>Unit of Measure <span class="required-star">*</span></span>
                     </label>
                     <select id="inv-add-unit" class="form-select" required>
-                      ${DEFAULT_UNITS.map((u) => `<option value="${Utils.escapeHtml(u)}">${Utils.escapeHtml(u)}</option>`).join('')}
+                      ${unitOptions(DEFAULT_UNITS[0])}
                     </select>
-                    <span class="form-hint">How is this item counted? (Bags, Cartons, Pieces, etc.)</span>
+                    <input type="text" id="inv-add-custom-unit" class="form-control mt-2 hidden" maxlength="40" placeholder="Enter your unit (e.g. 25 kg bag, bundle, tray)" aria-label="Custom unit of measure" />
+                    <span class="form-hint">Choose how this product is stocked and sold, or enter your own unit. Prices and quantities use this unit.</span>
                   </div>
                 </div>
 
@@ -668,7 +732,7 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
                       id="inv-add-threshold"
                       class="form-control tabular-nums"
                       min="0"
-                      step="1"
+                      step="0.001"
                       value="10"
                       required
                     />
@@ -678,9 +742,9 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
               </div>
 
               <!-- LIVE PLAIN-ENGLISH SUMMARY PREVIEW -->
-              <div style="background:#EFF6FF; border:1px solid #BFDBFE; border-radius:var(--radius-md); padding:12px 16px;" class="mb-4 flex items-center justify-between flex-wrap gap-3">
+              <div class="inventory-summary-banner mb-4 flex items-center justify-between flex-wrap gap-3">
                 <div>
-                  <div class="text-xs font-semibold uppercase" style="color:#1E40AF;">Quick Summary</div>
+                  <div class="inventory-summary-label text-xs font-semibold uppercase">Quick Summary</div>
                   <div class="text-sm font-bold text-primary mt-1" id="inv-add-live-summary">
                     50 Bags &bull; Enter selling price to see total stock value
                   </div>
@@ -792,6 +856,7 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
       const skuInput = document.getElementById('inv-add-sku');
       const qtyInput = document.getElementById('inv-add-quantity');
       const unitSelect = document.getElementById('inv-add-unit');
+      const customUnitInput = document.getElementById('inv-add-custom-unit');
       const unitLabelEl = document.getElementById('inv-add-unit-label');
       const priceInput = document.getElementById('inv-add-selling-price');
       const thresholdInput = document.getElementById('inv-add-threshold');
@@ -809,10 +874,10 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
 
       const updateLivePreview = () => {
         const nameVal = (nameInput.value || '').trim() || 'New Item';
-        const qtyVal = Math.max(0, Math.floor(Number(qtyInput.value) || 0));
-        const unitVal = unitSelect.value || 'Units';
+        const qtyVal = Math.max(0, Number(qtyInput.value) || 0);
+        const unitVal = unitSelect.value === CUSTOM_UNIT_VALUE ? (customUnitInput.value.trim() || 'Custom unit') : (unitSelect.value || 'Units');
         const priceVal = Math.max(0, Number(priceInput.value) || 0);
-        const thresholdVal = Math.max(0, Math.floor(Number(thresholdInput.value) || 0));
+        const thresholdVal = Math.max(0, Number(thresholdInput.value) || 0);
 
         if (unitLabelEl) {
           unitLabelEl.textContent = unitVal.endsWith('s') && unitVal.length > 3 ? unitVal.slice(0, -1) : unitVal;
@@ -841,6 +906,15 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
           badgeEl.innerHTML = this.getStockStatusBadgeHtml(status);
         }
       };
+
+      unitSelect.addEventListener('change', () => {
+        const custom = unitSelect.value === CUSTOM_UNIT_VALUE;
+        customUnitInput.classList.toggle('hidden', !custom);
+        customUnitInput.required = custom;
+        if (custom) customUnitInput.focus();
+        updateLivePreview();
+      });
+      customUnitInput.addEventListener('input', updateLivePreview);
 
       [nameInput, qtyInput, unitSelect, priceInput, thresholdInput].forEach((el) => {
         if (el) {
@@ -874,7 +948,8 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
         const costPriceRaw = document.getElementById('inv-add-cost-price').value.trim();
         const costPrice = costPriceRaw === '' ? sellingPrice : Number(costPriceRaw);
         const quantity = Number(document.getElementById('inv-add-quantity').value);
-        const unit = document.getElementById('inv-add-unit').value;
+        const selectedUnit = document.getElementById('inv-add-unit').value;
+        const unit = selectedUnit === CUSTOM_UNIT_VALUE ? document.getElementById('inv-add-custom-unit').value.trim() : selectedUnit;
         const threshold = Number(document.getElementById('inv-add-threshold').value);
         const description = document.getElementById('inv-add-description').value.trim();
 
@@ -884,6 +959,14 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
             errEl.classList.add('visible');
           }
           nameInput.focus();
+          return;
+        }
+        if (!unit || unit === CUSTOM_UNIT_VALUE || unit.length > 40) {
+          if (errEl) {
+            errEl.textContent = 'Choose a unit or enter a custom unit of 40 characters or fewer.';
+            errEl.classList.add('visible');
+          }
+          document.getElementById('inv-add-custom-unit').focus();
           return;
         }
         if (sellingPriceRaw === '' || Number.isNaN(sellingPrice) || sellingPrice < 0) {
@@ -904,6 +987,8 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
         }
 
         try {
+          const submitButton = form.querySelector('button[type="submit"]');
+          if (submitButton) submitButton.disabled = true;
           const created = await App.API.createInventoryProduct({
             name,
             sku,
@@ -917,7 +1002,7 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
             description
           });
           this.closeModal();
-          this.renderAll();
+          await this.renderAll();
           Utils.showToast(
             `${created.name} (${created.quantity} ${created.unit}) added to inventory.`,
             'success',
@@ -928,6 +1013,9 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
             errEl.textContent = err.message;
             errEl.classList.add('visible');
           }
+        } finally {
+          const submitButton = form.querySelector('button[type="submit"]');
+          if (submitButton) submitButton.disabled = false;
         }
       };
     },
@@ -945,7 +1033,7 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
 
       const root = this.getModalRoot();
       const categories = Array.from(new Set([...DEFAULT_CATEGORIES, product.category].filter(Boolean)));
-      const units = Array.from(new Set([...DEFAULT_UNITS, product.unit].filter(Boolean)));
+      const isCustomUnit = !DEFAULT_UNITS.includes(product.unit);
 
       root.innerHTML = `
         <div class="modal-dialog modal-lg" role="dialog" aria-modal="true" aria-labelledby="edit-goods-modal-title">
@@ -963,9 +1051,9 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
           <form id="edit-goods-form" novalidate>
             <div class="modal-body">
               <!-- QUICK STOCK QUANTITY BAR -->
-              <div style="background:#EFF6FF; border:1px solid #BFDBFE; border-radius:var(--radius-md); padding:12px 16px;" class="mb-4 flex items-center justify-between flex-wrap gap-2">
+              <div class="inventory-summary-banner mb-4 flex items-center justify-between flex-wrap gap-2">
                 <div>
-                  <div class="text-xs font-semibold uppercase" style="color:#1E40AF;">Current Stock in Store</div>
+                  <div class="inventory-summary-label text-xs font-semibold uppercase">Current Stock in Store</div>
                   <div class="text-base font-bold text-primary mt-1">
                     ${product.quantity.toLocaleString()} ${Utils.escapeHtml(product.unit)} ${this.getStockStatusBadgeHtml(product.status)}
                   </div>
@@ -1034,13 +1122,10 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
                       <span>Unit of Measure <span class="required-star">*</span></span>
                     </label>
                     <select id="inv-edit-unit" class="form-select" required>
-                      ${units
-                        .map(
-                          (u) =>
-                            `<option value="${Utils.escapeHtml(u)}" ${u === product.unit ? 'selected' : ''}>${Utils.escapeHtml(u)}</option>`
-                        )
-                        .join('')}
+                      ${unitOptions(isCustomUnit ? CUSTOM_UNIT_VALUE : product.unit)}
                     </select>
+                    <input type="text" id="inv-edit-custom-unit" class="form-control mt-2 ${isCustomUnit ? '' : 'hidden'}" maxlength="40" value="${isCustomUnit ? Utils.escapeHtml(product.unit) : ''}" placeholder="Enter your unit (e.g. 25 kg bag, bundle, tray)" aria-label="Custom unit of measure" ${isCustomUnit ? 'required' : ''} />
+                    <span class="form-hint">Stock quantity and price are both measured in this unit.</span>
                   </div>
                 </div>
 
@@ -1054,7 +1139,7 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
                       id="inv-edit-threshold"
                       class="form-control tabular-nums"
                       min="0"
-                      step="1"
+                      step="0.001"
                       value="${product.low_stock_threshold}"
                       required
                     />
@@ -1151,6 +1236,14 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
       }
 
       const form = root.querySelector('#edit-goods-form');
+      const editUnitSelect = document.getElementById('inv-edit-unit');
+      const editCustomUnitInput = document.getElementById('inv-edit-custom-unit');
+      editUnitSelect.addEventListener('change', () => {
+        const custom = editUnitSelect.value === CUSTOM_UNIT_VALUE;
+        editCustomUnitInput.classList.toggle('hidden', !custom);
+        editCustomUnitInput.required = custom;
+        if (custom) editCustomUnitInput.focus();
+      });
       form.onsubmit = async (e) => {
         e.preventDefault();
         const errEl = document.getElementById('inv-edit-error');
@@ -1164,7 +1257,7 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
             supplier: document.getElementById('inv-edit-supplier').value.trim(),
             selling_price: Number(document.getElementById('inv-edit-selling-price').value),
             cost_price: Number(document.getElementById('inv-edit-cost-price').value),
-            unit: document.getElementById('inv-edit-unit').value,
+            unit: editUnitSelect.value === CUSTOM_UNIT_VALUE ? editCustomUnitInput.value.trim() : editUnitSelect.value,
             low_stock_threshold: Number(document.getElementById('inv-edit-threshold').value),
             description: document.getElementById('inv-edit-description').value.trim()
           });
@@ -1185,7 +1278,7 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
           POST /api/inventory/products/{id}/add-stock/
           POST /api/inventory/products/{id}/remove-stock/
        ---------------------------------------------------------------------- */
-    openStockAdjustmentModal(productId, mode = 'add') {
+    async openStockAdjustmentModal(productId, mode = 'add') {
       const product = App.API.getInventoryProductById(productId);
       if (!product) {
         Utils.showToast('Product not found.', 'danger');
@@ -1194,6 +1287,20 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
 
       const isAdd = mode === 'add';
       const root = this.getModalRoot();
+      const subscription = App.API.getCurrentSubscription ? App.API.getCurrentSubscription() : {};
+      let proLocations = [];
+      if (subscription.plan_id === 'pro' && subscription.status === 'active') {
+        try { proLocations = await App.API.drfRequest('/api/pro/inventory/locations/'); }
+        catch (error) { Utils.showToast(error.message || 'Could not load stock locations.', 'danger'); return; }
+      }
+      const showLocationPicker = proLocations.length > 0;
+      const locationQuantity = locationId => {
+        const row = (product.locations || []).find(item => Number(item.location_id) === Number(locationId));
+        return row ? Number(row.quantity) || 0 : 0;
+      };
+      const mainLocation = proLocations.find(location => /main shop/i.test(location.name)) || proLocations[0];
+      const locationOptions = proLocations.map(location => `<option value="${location.id}" ${mainLocation && Number(location.id) === Number(mainLocation.id) ? 'selected' : ''}>${Utils.escapeHtml(location.name)}</option>`).join('');
+      const initialQuantity = showLocationPicker ? locationQuantity(mainLocation.id) : Number(product.quantity) || 0;
 
       root.innerHTML = `
         <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="stock-adj-modal-title">
@@ -1214,10 +1321,12 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
                 </div>
                 <div class="text-xs text-secondary mb-3">SKU: <span class="font-mono">${Utils.escapeHtml(product.sku)}</span> &bull; Low-Stock Threshold: ${product.low_stock_threshold} ${Utils.escapeHtml(product.unit)}</div>
 
+                ${showLocationPicker ? `<div class="form-group mb-3"><label for="inv-stock-location" class="form-label">Stock location</label><select id="inv-stock-location" class="form-select">${locationOptions}</select></div>` : ''}
+
                 <div class="verifier-stat-list">
                   <div class="verifier-stat-row">
                     <span class="text-secondary">Current Quantity</span>
-                    <span class="tabular-nums font-bold">${product.quantity.toLocaleString()} ${Utils.escapeHtml(product.unit)}</span>
+                    <span class="tabular-nums font-bold" id="stock-current-quantity">${initialQuantity.toLocaleString()} ${Utils.escapeHtml(product.unit)}</span>
                   </div>
                   <div class="verifier-stat-row">
                     <span class="text-secondary">${isAdd ? '+ Added Quantity' : '- Removed Quantity'}</span>
@@ -1225,7 +1334,7 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
                   </div>
                   <div class="verifier-stat-row highlight-row">
                     <span>New Quantity</span>
-                    <span class="tabular-nums font-bold text-primary" id="stock-calc-new">${product.quantity.toLocaleString()} ${Utils.escapeHtml(product.unit)}</span>
+                    <span class="tabular-nums font-bold text-primary" id="stock-calc-new">${initialQuantity.toLocaleString()} ${Utils.escapeHtml(product.unit)}</span>
                   </div>
                 </div>
               </div>
@@ -1277,28 +1386,35 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
       const deltaEl = document.getElementById('stock-calc-delta');
       const newEl = document.getElementById('stock-calc-new');
       const errEl = document.getElementById('inv-stock-error');
+      const locationSelect = root.querySelector('#inv-stock-location');
+      const getAvailableQuantity = () => locationSelect ? locationQuantity(locationSelect.value) : (Number(product.quantity) || 0);
+      const updateProjection = () => {
+        const available = getAvailableQuantity();
+        const rawVal = Math.max(0, Number(qtyInput.value) || 0);
+        const projected = isAdd ? available + rawVal : available - rawVal;
+        const currentEl = root.querySelector('#stock-current-quantity');
+        if (currentEl) currentEl.textContent = `${available.toLocaleString()} ${product.unit}`;
+        if (deltaEl) deltaEl.textContent = `${isAdd ? '+' : '-'} ${rawVal.toLocaleString()} ${product.unit}`;
+        if (newEl) {
+          newEl.textContent = `${projected.toLocaleString()} ${product.unit}`;
+          newEl.className = `tabular-nums font-bold ${projected < 0 ? 'text-danger' : 'text-primary'}`;
+        }
+        if (!isAdd && rawVal > available) {
+          if (errEl) {
+            errEl.textContent = `Insufficient stock at this location. Available quantity: ${available}.`;
+            errEl.classList.add('visible');
+          }
+        } else if (errEl) errEl.classList.remove('visible');
+      };
 
       if (qtyInput) {
         qtyInput.focus();
         qtyInput.addEventListener('input', () => {
           if (errEl) errEl.classList.remove('visible');
-          const rawVal = Math.max(0, Math.floor(Number(qtyInput.value) || 0));
-          if (deltaEl) {
-            deltaEl.textContent = `${isAdd ? '+' : '-'} ${rawVal.toLocaleString()} ${product.unit}`;
-          }
-          const projected = isAdd ? product.quantity + rawVal : product.quantity - rawVal;
-          if (newEl) {
-            newEl.textContent = `${projected.toLocaleString()} ${product.unit}`;
-            newEl.className = `tabular-nums font-bold ${projected < 0 ? 'text-danger' : 'text-primary'}`;
-          }
-          if (!isAdd && rawVal > product.quantity) {
-            if (errEl) {
-              errEl.textContent = `Insufficient stock. Available quantity: ${product.quantity}.`;
-              errEl.classList.add('visible');
-            }
-          }
+          updateProjection();
         });
       }
+      if (locationSelect) locationSelect.addEventListener('change', updateProjection);
 
       root.querySelector('#inv-stock-close').onclick = () => this.closeModal();
       root.querySelector('#inv-stock-cancel').onclick = () => this.closeModal();
@@ -1308,8 +1424,10 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
         e.preventDefault();
         if (errEl) errEl.classList.remove('visible');
 
-        const qty = Math.floor(Number(qtyInput.value) || 0);
+        const qty = Number(qtyInput.value) || 0;
         const note = document.getElementById('inv-stock-note').value.trim();
+        const locationId = locationSelect ? locationSelect.value : null;
+        const available = getAvailableQuantity();
 
         if (qty <= 0) {
           if (errEl) {
@@ -1319,8 +1437,8 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
           return;
         }
 
-        if (!isAdd && qty > product.quantity) {
-          const msg = `Insufficient stock. Available quantity: ${product.quantity}.`;
+        if (!isAdd && qty > available) {
+          const msg = `Insufficient stock at this location. Available quantity: ${available}.`;
           if (errEl) {
             errEl.textContent = msg;
             errEl.classList.add('visible');
@@ -1331,8 +1449,8 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
 
         try {
           const updated = isAdd
-            ? await App.API.addProductStock(product.id, qty, note)
-            : await App.API.removeProductStock(product.id, qty, note);
+            ? await App.API.addProductStock(product.id, qty, note, locationId)
+            : await App.API.removeProductStock(product.id, qty, note, locationId);
 
           this.closeModal();
           this.renderAll();
@@ -1466,13 +1584,15 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
                       <th class="text-right">Previous</th>
                       <th class="text-right">Change</th>
                       <th class="text-right">New Qty</th>
+                      <th>Location</th>
                       <th>Note</th>
+                      <th>Recorded by</th>
                     </tr>
                   </thead>
                   <tbody>
                     ${
                       history.length === 0
-                        ? `<tr><td colspan="6" class="text-center text-secondary py-4">No stock movements recorded yet.</td></tr>`
+                        ? `<tr><td colspan="8" class="text-center text-secondary py-4">No stock movements recorded yet.</td></tr>`
                         : history
                             .map((mov) => {
                               const isPositive = mov.type === 'add' || mov.type === 'initial';
@@ -1497,7 +1617,9 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
                                     ${isPositive ? '+' : '-'}${Number(mov.change || 0).toLocaleString()} ${Utils.escapeHtml(product.unit)}
                                   </td>
                                   <td class="text-right tabular-nums font-bold">${Number(mov.new_qty || 0).toLocaleString()} ${Utils.escapeHtml(product.unit)}</td>
+                                  <td>${Utils.escapeHtml(mov.location || 'Main Shop')}</td>
                                   <td class="text-xs text-secondary">${Utils.escapeHtml(mov.note || '—')}</td>
+                                  <td class="text-xs text-secondary">${Utils.escapeHtml(mov.actor || '—')}</td>
                                 </tr>
                               `;
                             })

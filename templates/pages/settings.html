@@ -92,6 +92,19 @@
               <p class="text-xs text-secondary mb-6">Public merchant details displayed on official invoices, payment receipts, and customer statements.</p>
 
               <div class="flex items-center gap-4 mb-6" style="background:var(--color-surface-muted); padding:16px; border-radius:var(--radius-md); border:1px solid var(--color-border);">
+                <div class="user-avatar" id="set-user-photo-preview" style="width:64px;height:64px;font-size:20px;overflow:hidden;">U</div>
+                <div>
+                  <div class="font-semibold text-sm">Your Profile Picture</div>
+                  <div class="text-xs text-secondary mb-2">Shown beside your name in the site header. PNG, JPEG, or WebP, up to 2 MB.</div>
+                  <label class="btn btn-sm btn-secondary" style="cursor:pointer;">
+                    <i data-lucide="upload"></i> Choose Profile Picture
+                    <input type="file" id="set-user-photo-input" accept="image/png,image/jpeg,image/webp" style="display:none;" />
+                  </label>
+                  <button type="button" class="btn btn-sm btn-secondary" id="set-user-photo-remove" style="margin-left:6px;">Remove</button>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-4 mb-6" style="background:var(--color-surface-muted); padding:16px; border-radius:var(--radius-md); border:1px solid var(--color-border);">
                 <div class="customer-large-avatar" id="set-org-avatar-preview">AW</div>
                 <div>
                   <div class="font-semibold text-sm">Organization Brand Logo</div>
@@ -188,6 +201,19 @@
                   <label for="set-invoice-footer" class="form-label">Standard Invoice Footer &amp; Bank Settlement Terms</label>
                   <textarea id="set-invoice-footer" class="form-textarea"></textarea>
                 </div>
+
+                <div class="form-group">
+                  <label for="set-bank-name" class="form-label">Bank Name (Basic)</label>
+                  <input type="text" id="set-bank-name" class="form-control" maxlength="120" placeholder="e.g. Access Bank" />
+                </div>
+                <div class="form-group">
+                  <label for="set-bank-account-name" class="form-label">Account Name (Basic)</label>
+                  <input type="text" id="set-bank-account-name" class="form-control" maxlength="160" placeholder="Business account name" />
+                </div>
+                <div class="form-group">
+                  <label for="set-bank-account-number" class="form-label">Account Number (Basic)</label>
+                  <input type="text" id="set-bank-account-number" class="form-control" maxlength="34" inputmode="numeric" placeholder="Bank account number" />
+                </div>
               </div>
             </div>
 
@@ -226,6 +252,12 @@
                     <div class="text-xs text-secondary">Prevent cashiers from submitting any credit sale that pushes outstanding debt above the approved credit limit.</div>
                   </div>
                 </label>
+              </div>
+              <div class="form-group mt-4">
+                <label for="set-owner-override-pin" class="form-label">Owner Credit Override PIN (Pro)</label>
+                <input type="password" id="set-owner-override-pin" class="form-control" inputmode="numeric" autocomplete="new-password" maxlength="8" placeholder="4–8 digits; blank keeps the current PIN" />
+                <span class="form-hint" id="set-owner-override-pin-status">Only the business owner can configure this PIN. Staff cannot override credit blocks.</span>
+                <label class="flex items-center gap-2 text-xs mt-2"><input type="checkbox" id="set-clear-owner-override-pin" /> Remove the configured override PIN</label>
               </div>
             </div>
 
@@ -289,7 +321,18 @@
                     <span class="toggle-slider"></span>
                     <div>
                       <div class="font-semibold text-sm">Customer Payment Reminder Emails</div>
-                      <div class="text-xs text-secondary">Email customers a balance summary every 7 days from when each invoice was recorded, while it remains unpaid. Messages show whether each invoice is due or overdue and stop after it is paid. A customer email address is required.</div>
+                      <div class="text-xs text-secondary">Pro sends alerts 2 days before an invoice is due, on its due date, and every 7 days after it becomes overdue. Delivery needs a configured customer contact channel.</div>
+                    </div>
+                  </label>
+                </div>
+
+                <div style="background:var(--color-surface-muted); padding:14px 16px; border-radius:var(--radius-md); border:1px solid var(--color-border);">
+                  <label class="toggle-switch">
+                    <input type="checkbox" id="set-notif-whatsapp" checked />
+                    <span class="toggle-slider"></span>
+                    <div>
+                      <div class="font-semibold text-sm">WhatsApp Payment Reminders (Pro)</div>
+                      <div class="text-xs text-secondary">Requires WhatsApp Business Cloud API credentials and approved reminder templates.</div>
                     </div>
                   </label>
                 </div>

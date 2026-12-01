@@ -61,6 +61,10 @@ window.LedgerApp = window.LedgerApp || {};
       window.addEventListener('ledger:tenant-changed', refreshNav);
       window.addEventListener('ledger:subscription-changed', refreshNav);
       window.addEventListener('ledger:inventory-changed', refreshNav);
+      window.addEventListener('ledger:user-profile-changed', refreshNav);
+      // Always refresh the authenticated account photo. Older browser sessions may
+      // not have the backendUser flag or a cached photo from before this feature.
+      if (App.API.loadUserProfile) App.API.loadUserProfile().catch(() => {});
     },
 
     getBadgeInfo(org) {
@@ -305,6 +309,7 @@ window.LedgerApp = window.LedgerApp || {};
 
           <!-- Right Actions: Subscription, Quick Sale/Pay, Notifications, Settings, Profile -->
           <div class="topbar-right">
+            <button type="button" class="topbar-icon-btn theme-toggle" data-theme-toggle aria-label="Switch colour mode" title="Switch colour mode"></button>
             <a href="${Utils.resolvePath('pages/pricing.html')}" class="btn btn-sm btn-primary topbar-quick-btn no-print" title="Manage Subscription &amp; Pricing Plans">
               <i data-lucide="sparkles"></i>
               <span class="hide-sm">Subscription (${Utils.escapeHtml(org.subscription ? org.subscription.plan_name : 'Pro')})</span>
@@ -350,7 +355,7 @@ window.LedgerApp = window.LedgerApp || {};
             <!-- User Profile Dropdown -->
             <div class="topbar-dropdown-anchor" style="position:relative;">
               <button type="button" class="user-profile-btn" id="user-profile-trigger" aria-haspopup="true">
-                <div class="user-avatar">${Utils.getInitials(activeUser.name)}</div>
+                <div class="user-avatar" style="overflow:hidden;">${activeUser.profilePhoto ? `<img src="${Utils.escapeHtml(activeUser.profilePhoto)}" alt="" style="width:100%;height:100%;object-fit:cover;" />` : Utils.getInitials(activeUser.name)}</div>
                 <div class="user-info-text">
                   <span class="user-info-name">${Utils.escapeHtml(activeUser.name)}</span>
                   <span class="user-info-role">${Utils.escapeHtml(activeUser.role)}</span>
@@ -397,6 +402,7 @@ window.LedgerApp = window.LedgerApp || {};
             </div>
           </div>
         `;
+        if (window.RamzyBalanceTheme) window.RamzyBalanceTheme.sync();
       }
 
       // 4. Footer Bar
@@ -610,10 +616,11 @@ window.LedgerApp = window.LedgerApp || {};
         btn.onclick = async (e) => {
           e.preventDefault();
           const targetHref = btn.getAttribute('href') || Utils.resolvePath('login.html');
-          if (App.API && typeof App.API.logoutUser === 'function') {
-            await App.API.logoutUser();
+          try {
+            if (App.API && typeof App.API.logoutUser === 'function') await App.API.logoutUser();
+          } finally {
+            window.location.replace(targetHref);
           }
-          window.location.href = targetHref;
         };
       });
 

@@ -132,6 +132,16 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
       const passwordInput = document.getElementById('login-password');
       const rememberInput = document.getElementById('login-remember');
 
+      document.querySelectorAll('a[href="login.html"]').forEach(link => {
+        link.addEventListener('click', event => {
+          const loginUrl = new URL(link.href, window.location.href);
+          if (loginUrl.pathname === window.location.pathname && window.location.search) {
+            event.preventDefault();
+            window.location.replace(loginUrl.pathname);
+          }
+        });
+      });
+
       if (form) {
         form.addEventListener('submit', async (e) => {
           e.preventDefault();
@@ -166,7 +176,10 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
             const params = new URLSearchParams(window.location.search);
             const requestedNext = params.get('next');
             let nextUrl = 'pages/dashboard.html';
-            if (requestedNext) {
+            if (authUser && authUser.isSuperuser) {
+              nextUrl = 'owner-control/';
+            }
+            if (requestedNext && !(authUser && authUser.isSuperuser)) {
               try {
                 const parsedNext = new URL(requestedNext, window.location.origin);
                 if (parsedNext.origin === window.location.origin) {
@@ -174,7 +187,7 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
                 }
               } catch (e) {}
             }
-            if (authUser && authUser.onboardingComplete === false) {
+            if (authUser && authUser.onboardingComplete === false && !authUser.isSuperuser) {
               nextUrl = 'onboarding.html';
             }
             window.location.href = nextUrl;

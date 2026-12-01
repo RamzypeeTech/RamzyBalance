@@ -16,6 +16,19 @@ from pathlib import Path
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# Load private local configuration without requiring an extra package. Explicit
+# process environment variables take precedence over values in .env.
+_local_env_file = BASE_DIR / ".env"
+if _local_env_file.is_file():
+    for _line in _local_env_file.read_text(encoding="utf-8").splitlines():
+        _line = _line.strip()
+        if not _line or _line.startswith("#") or "=" not in _line:
+            continue
+        _key, _value = _line.split("=", 1)
+        _key, _value = _key.strip(), _value.strip().strip("\"'")
+        if _key:
+            os.environ.setdefault(_key, _value)
+
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
@@ -30,11 +43,38 @@ if not SECRET_KEY:
 
 # Set DJANGO_ALLOWED_HOSTS to a comma-separated list for deployment.
 ALLOWED_HOSTS = [host.strip() for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",") if host.strip()]
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip().rstrip("/")
+    for origin in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
+    if origin.strip()
+]
+
+# Production requests are expected to arrive through HTTPS. Configure the
+# public host and proxy/TLS termination to match the deployment provider.
+SECURE_SSL_REDIRECT = os.environ.get(
+    "DJANGO_SECURE_SSL_REDIRECT", "false" if DEBUG else "true"
+).strip().lower() in {"1", "true", "yes", "on"}
+SESSION_COOKIE_SECURE = os.environ.get(
+    "DJANGO_SESSION_COOKIE_SECURE", "false" if DEBUG else "true"
+).strip().lower() in {"1", "true", "yes", "on"}
+CSRF_COOKIE_SECURE = os.environ.get(
+    "DJANGO_CSRF_COOKIE_SECURE", "false" if DEBUG else "true"
+).strip().lower() in {"1", "true", "yes", "on"}
+SECURE_HSTS_SECONDS = int(os.environ.get(
+    "DJANGO_SECURE_HSTS_SECONDS", "0" if DEBUG else "31536000"
+))
+SECURE_HSTS_INCLUDE_SUBDOMAINS = os.environ.get(
+    "DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS", "false"
+).strip().lower() in {"1", "true", "yes", "on"}
+SECURE_HSTS_PRELOAD = os.environ.get("DJANGO_SECURE_HSTS_PRELOAD", "false").strip().lower() in {"1", "true", "yes", "on"}
+SECURE_CONTENT_TYPE_NOSNIFF = True
 
 
 # Application definition
 
 INSTALLED_APPS = [
+    "unfold",
+    "unfold.contrib.filters",
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -44,6 +84,45 @@ INSTALLED_APPS = [
     
     'ledgerbook'
 ]
+
+from django.urls import reverse_lazy
+from django.utils.translation import gettext_lazy as _
+
+UNFOLD = {
+    "SITE_TITLE": "RamzyBalance HQ",
+    "SITE_HEADER": "Owner Control Panel",
+    "SITE_SUBHEADER": "Platform operations",
+    "SITE_URL": "/owner-control/",
+    "SITE_SYMBOL": "account_balance",
+    "DASHBOARD_CALLBACK": "ledgerbook.owner_control.admin_dashboard_callback",
+    "SHOW_HISTORY": True,
+    "SHOW_VIEW_ON_SITE": False,
+    "SIDEBAR": {
+        "show_search": True,
+        "show_all_applications": False,
+        "navigation": [
+            {
+                "title": _("Platform"),
+                "separator": True,
+                "collapsible": False,
+                "items": [
+                    {"title": _("Owner dashboard"), "icon": "dashboard", "link": reverse_lazy("owner-control"), "permission": lambda request: request.user.is_superuser},
+                    {"title": _("Businesses"), "icon": "store", "link": reverse_lazy("admin:ledgerbook_organization_changelist")},
+                    {"title": _("Subscriptions"), "icon": "payments", "link": reverse_lazy("admin:ledgerbook_organizationsubscription_changelist")},
+                    {"title": _("Payment requests"), "icon": "receipt_long", "link": reverse_lazy("admin:ledgerbook_subscriptionbillingrecord_changelist")},
+                    {"title": _("Expenses"), "icon": "point_of_sale", "link": reverse_lazy("admin:ledgerbook_expense_changelist")},
+                    {"title": _("Customers"), "icon": "group", "link": reverse_lazy("admin:ledgerbook_customer_changelist")},
+                    {"title": _("Ledger entries"), "icon": "receipt", "link": reverse_lazy("admin:ledgerbook_ledgerentry_changelist")},
+                    {"title": _("Inventory"), "icon": "inventory_2", "link": reverse_lazy("admin:ledgerbook_inventoryproduct_changelist")},
+                    {"title": _("Stock movements"), "icon": "swap_vert", "link": reverse_lazy("admin:ledgerbook_stockmovement_changelist")},
+                    {"title": _("Staff"), "icon": "badge", "link": reverse_lazy("admin:ledgerbook_staffmember_changelist")},
+                    {"title": _("Notifications"), "icon": "notifications", "link": reverse_lazy("admin:ledgerbook_organizationnotification_changelist")},
+                    {"title": _("Invoice reminders"), "icon": "schedule", "link": reverse_lazy("admin:ledgerbook_invoicereminder_changelist")},
+                ],
+            },
+        ],
+    },
+}
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
@@ -58,6 +137,7 @@ MIDDLEWARE = [
 ROOT_URLCONF = 'book_keeping.urls'
 LOGIN_URL = '/login.html'
 LOGIN_REDIRECT_URL = '/pages/dashboard.html'
+ADMIN_PATH = os.environ.get('DJANGO_ADMIN_PATH', 'ops-vault-8492').strip('/') or 'ops-vault-8492'
 
 TEMPLATES = [
     {
@@ -82,8 +162,16 @@ WSGI_APPLICATION = 'book_keeping.wsgi.application'
 
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': 'railway',
+
+        'USER': 'postgres',
+
+        'PASSWORD': os.environ.get('DB_PASSWORD', ''),
+
+        'HOST': 'postgres.railway.internal',
+
+        'PORT': '5432',
     }
 }
 
@@ -123,6 +211,7 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = '/static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_DIRS = [
     BASE_DIR / 'static',
 ]
@@ -149,6 +238,20 @@ DEFAULT_FROM_EMAIL = os.environ.get(
     'DEFAULT_FROM_EMAIL', EMAIL_HOST_USER or 'RamzyBalance <no-reply@ramzybalance.local>'
 )
 PUBLIC_APP_URL = os.environ.get('PUBLIC_APP_URL', '').rstrip('/')
+PAYSTACK_SECRET_KEY = os.environ.get("PAYSTACK_SECRET_KEY", "").strip()
+PAYSTACK_PUBLIC_KEY = os.environ.get("PAYSTACK_PUBLIC_KEY", "").strip()
+PAYSTACK_BASIC_PLAN_CODE = os.environ.get("PAYSTACK_BASIC_PLAN_CODE", "").strip()
+PAYSTACK_PRO_PLAN_CODE = os.environ.get("PAYSTACK_PRO_PLAN_CODE", "").strip()
+ALLOW_TEST_SUBSCRIPTIONS = DEBUG and os.environ.get("ALLOW_TEST_SUBSCRIPTIONS", "false").strip().lower() in {"1", "true", "yes", "on"}
+TERMII_API_KEY = os.environ.get("TERMII_API_KEY", "").strip()
+TERMII_BASE_URL = os.environ.get("TERMII_BASE_URL", "").strip().rstrip("/")
+TERMII_SENDER_ID = os.environ.get("TERMII_SENDER_ID", "").strip()[:11]
+TERMII_SMS_CHANNEL = os.environ.get("TERMII_SMS_CHANNEL", "dnd").strip().lower()
+WHATSAPP_ACCESS_TOKEN = os.environ.get("WHATSAPP_ACCESS_TOKEN", "").strip()
+WHATSAPP_PHONE_NUMBER_ID = os.environ.get("WHATSAPP_PHONE_NUMBER_ID", "").strip()
+WHATSAPP_API_VERSION = os.environ.get("WHATSAPP_API_VERSION", "v23.0").strip()
+WHATSAPP_REMINDER_TEMPLATE_NAME = os.environ.get("WHATSAPP_REMINDER_TEMPLATE_NAME", "ramzybalance_debt_reminder").strip()
+WHATSAPP_THANK_YOU_TEMPLATE_NAME = os.environ.get("WHATSAPP_THANK_YOU_TEMPLATE_NAME", "ramzybalance_payment_thank_you").strip()
 PASSWORD_RESET_TIMEOUT = 60 * 15
 
 # Organization logos are sent as base64 inside the settings JSON request.

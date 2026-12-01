@@ -20,6 +20,15 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
   const SubscriptionPage = {
     init() {
       this.renderSubscriptionDashboard();
+      const params = new URLSearchParams(window.location.search);
+      const reference = params.get('reference') || params.get('trxref');
+      if (reference) {
+        App.API.verifyGatewayPayment(reference).then(result => {
+          Utils.showToast(result.status === 'Successful' ? 'Paystack confirmed your payment. Your plan is active.' : 'Payment is still being confirmed by Paystack.', result.status === 'Successful' ? 'success' : 'info');
+          this.renderSubscriptionDashboard();
+        }).catch(error => Utils.showToast(error.message, 'danger', 'Payment verification failed'))
+          .finally(() => { window.history.replaceState({}, document.title, window.location.pathname); });
+      }
 
       window.addEventListener('ledger:tenant-changed', () => this.renderSubscriptionDashboard());
       window.addEventListener('ledger:subscription-changed', () => this.renderSubscriptionDashboard());
@@ -313,14 +322,14 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
       if (cancelBtn) {
         cancelBtn.addEventListener('click', () => {
           Utils.confirmDialog({
-            title: 'Cancel Subscription',
-            message: `Cancel the ${sub.plan_name} Plan now? This immediately pauses new customer creation. Existing customer records and ledger history are preserved.`,
-            confirmText: 'Confirm Cancellation',
+            title: 'Stop Monthly Renewal',
+            message: `Stop Paystack from charging your card for the ${sub.plan_name}? Your paid access and customer limit remain available until ${Utils.formatDate(sub.expires_at)}.`,
+            confirmText: 'Stop Monthly Renewal',
             danger: true,
             onConfirm: async () => {
               try {
                 await App.API.cancelSubscription('Cancelled by organization administrator via Subscription Dashboard');
-                Utils.showToast('Subscription cancelled. Historical records remain safely preserved.', 'warning');
+                Utils.showToast('Monthly renewal stopped. Your paid access remains until the current period ends.', 'warning');
                 this.renderSubscriptionDashboard();
               } catch (err) {
                 Utils.showToast(err.message, 'danger');

@@ -202,9 +202,13 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
       const container = document.getElementById('cs-line-items-list');
       if (!container) return;
       const org = App.API.getActiveOrg();
+      const inventoryOptions = (org.inventory || []).filter(product => !product.is_archived)
+        .map(product => `<option value="${Utils.escapeHtml(product.name)}"></option>`).join('');
 
       container.innerHTML = this.lineItems.map((item) => {
         const sub = Utils.safeMultiply(item.qty, item.unitPrice);
+        const matchedProduct = (org.inventory || []).find(product => !product.is_archived && product.name.trim().toLowerCase() === item.description.trim().toLowerCase());
+        const quantityUnit = matchedProduct ? matchedProduct.unit : 'sale units';
         return `
           <div class="line-item-row" data-line-id="${item.id}">
             <div>
@@ -213,19 +217,22 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
                 class="form-control line-desc-input"
                 placeholder="Product name or transaction description"
                 value="${Utils.escapeHtml(item.description)}"
+                list="cs-inventory-products-${item.id}"
                 required
               />
+              <datalist id="cs-inventory-products-${item.id}">${inventoryOptions}</datalist>
             </div>
             <div>
               <input
                 type="number"
                 class="form-control line-qty-input tabular-nums"
-                min="1"
-                step="1"
+                min="0.001"
+                step="0.001"
                 value="${item.qty}"
-                aria-label="Quantity"
+                aria-label="Quantity in ${Utils.escapeHtml(quantityUnit)}"
                 required
               />
+              <span class="form-hint line-qty-unit">Qty in ${Utils.escapeHtml(quantityUnit)}</span>
             </div>
             <div>
               <input
@@ -234,9 +241,10 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
                 min="0"
                 step="0.01"
                 value="${item.unitPrice}"
-                aria-label="Unit Price"
+                aria-label="Price per ${Utils.escapeHtml(quantityUnit)}"
                 required
               />
+              <span class="form-hint line-price-unit">Price per ${Utils.escapeHtml(quantityUnit)}</span>
             </div>
             <div class="line-item-subtotal" data-line-subtotal="${item.id}">
               ${Utils.formatCurrency(sub, org.currency)}
@@ -268,6 +276,13 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
 
         const onLineChange = () => {
           itemObj.description = descIn.value;
+          const matchedProduct = (org.inventory || []).find(product => !product.is_archived && product.name.trim().toLowerCase() === descIn.value.trim().toLowerCase());
+          itemObj.productId = matchedProduct ? matchedProduct.id : null;
+          const quantityUnit = matchedProduct ? matchedProduct.unit : 'sale units';
+          row.querySelector('.line-qty-unit').textContent = `Qty in ${quantityUnit}`;
+          row.querySelector('.line-price-unit').textContent = `Price per ${quantityUnit}`;
+          qtyIn.setAttribute('aria-label', `Quantity in ${quantityUnit}`);
+          priceIn.setAttribute('aria-label', `Price per ${quantityUnit}`);
           itemObj.qty = Math.max(0, Number(qtyIn.value) || 0);
           itemObj.unitPrice = Math.max(0, Number(priceIn.value) || 0);
           const sub = Utils.safeMultiply(itemObj.qty, itemObj.unitPrice);
@@ -530,7 +545,8 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
           if (amtInput) amtInput.focus();
           return;
         }
-        validItems = [{ id: Date.now(), description: desc, qty: 1, unitPrice: amt }];
+        const matchedProduct = (org.inventory || []).find(product => !product.is_archived && product.name.trim().toLowerCase() === desc.toLowerCase());
+        validItems = [{ id: Date.now(), description: desc, qty: 1, unitPrice: amt, productId: matchedProduct ? matchedProduct.id : null }];
       } else {
         validItems = this.lineItems.filter(i => i.description.trim() && i.qty > 0 && i.unitPrice > 0);
         if (validItems.length === 0) {

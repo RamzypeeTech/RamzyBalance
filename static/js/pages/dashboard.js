@@ -21,6 +21,7 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
     init() {
       this.renderAll();
       this.bindFilterEvents();
+      this.bindExpenseForm();
 
       window.addEventListener('ledger:tenant-changed', () => {
         this.renderAll();
@@ -56,6 +57,50 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
           Utils.showToast('Custom date range filter applied to financial charts.', 'success');
         });
       }
+
+      const cashFlowMonth = document.getElementById('dashboard-cashflow-month-filter');
+      if (cashFlowMonth) {
+        cashFlowMonth.max = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+        if (!cashFlowMonth.value) cashFlowMonth.value = cashFlowMonth.max;
+        cashFlowMonth.addEventListener('change', () => this.renderAll());
+      }
+      const dailySalesMonth = document.getElementById('dashboard-daily-sales-month-filter');
+      if (dailySalesMonth) {
+        dailySalesMonth.max = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+        if (!dailySalesMonth.value) dailySalesMonth.value = dailySalesMonth.max;
+        dailySalesMonth.addEventListener('change', () => this.renderAll());
+      }
+    },
+
+    bindExpenseForm() {
+      const form = document.getElementById('dashboard-expense-form');
+      if (!form || form.dataset.bound === 'true') return;
+      form.dataset.bound = 'true';
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const message = document.getElementById('expense-form-message');
+        const button = document.getElementById('expense-submit-btn');
+        if (message) message.textContent = '';
+        if (button) button.disabled = true;
+        try {
+          await App.API.createExpense({
+            amount: document.getElementById('expense-amount').value,
+            category: document.getElementById('expense-category').value,
+            date: document.getElementById('expense-date').value,
+            note: document.getElementById('expense-note').value.trim()
+          });
+          document.getElementById('expense-amount').value = '';
+          document.getElementById('expense-category').value = '';
+          document.getElementById('expense-note').value = '';
+          if (message) message.textContent = 'Expense saved.';
+          await this.renderAll();
+        } catch (error) {
+          if (message) message.textContent = error.message || 'Could not save this expense.';
+          Utils.showToast(error.message || 'Could not save this expense.', 'danger', 'Expense Not Saved');
+        } finally {
+          if (button) button.disabled = false;
+        }
+      });
     },
 
     async renderAll() {
@@ -63,9 +108,12 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
       if (container) container.innerHTML = '<div class="empty-state">Loading workspace dashboard…</div>';
       const startDate = document.getElementById('dash-start-date')?.value || '';
       const endDate = document.getElementById('dash-end-date')?.value || '';
+      const monthFilter = document.getElementById('dashboard-cashflow-month-filter');
+      const cashFlowMonth = monthFilter?.value || '';
+      const dailySalesMonth = document.getElementById('dashboard-daily-sales-month-filter')?.value || '';
       let data;
       try {
-        data = await App.API.getDashboardSummary(this.currentRange, startDate, endDate);
+        data = await App.API.getDashboardSummary(this.currentRange, startDate, endDate, cashFlowMonth, dailySalesMonth);
       } catch (error) {
         if (container) container.innerHTML = `<div class="empty-state text-danger">${Utils.escapeHtml(error.message || 'Dashboard data could not be loaded.')}</div>`;
         ['dashboard-recent-txns-tbody', 'dashboard-attention-list', 'dashboard-inventory-section'].forEach(id => {
@@ -83,11 +131,175 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
       }
 
       this.renderKPICards(data.metrics, currency);
+      this.renderDailySales(data, currency);
+      this.renderCashFlow(data, currency);
       this.renderInventoryOverview(data.inventory);
       this.renderCharts(data, currency);
+      if (window.RamzyBalanceTheme) window.RamzyBalanceTheme.syncCharts();
       this.renderRecentTransactions(data.recentTransactions, currency);
       this.renderAttentionCustomers(data.attentionCustomers, currency);
       Utils.refreshIcons();
+    },
+
+    renderDailySales(data, currency) {
+      const section = document.getElementById('dashboard-daily-sales-section');
+      const history = data.dailySalesHistory;
+      const allowed = data.dailySalesAccess === true && history;
+      if (section) section.classList.toggle('hidden', !allowed);
+      if (!allowed) return;
+
+      const monthFilter = document.getElementById('dashboard-daily-sales-month-filter');
+      if (monthFilter) {
+        monthFilter.value = history.month;
+        monthFilter.max = (data.today || '').slice(0, 7);
+      }
+      const monthLabel = document.getElementById('dashboard-daily-sales-month');
+      if (monthLabel) monthLabel.textContent = `${history.label} · through ${Utils.formatDate(history.end)}`;
+      const totals = history.totals || {};
+      const summary = document.getElementById('dashboard-daily-sales-summary');
+      const cards = [
+        { label: 'Credit Sales', value: totals.creditSales || 0, color: 'text-primary', icon: 'shopping-bag' },
+        { label: 'Collections Received', value: totals.collections || 0, color: 'text-teal', icon: 'arrow-down-left' }
+      ];
+      if (history.includesExpenses === true) cards.push(
+        { label: 'Expenses', value: totals.expenses || 0, color: 'text-warning', icon: 'arrow-up-right' },
+        { label: 'Net Cash Flow', value: totals.netCashFlow || 0, color: (totals.netCashFlow || 0) < 0 ? 'text-danger' : 'text-primary', icon: 'activity' }
+      );
+      if (summary) summary.innerHTML = cards.map(card => `
+        <article class="kpi-card dashboard-cashflow-kpi">
+          <div><div class="text-xs font-semibold text-secondary uppercase">${Utils.escapeHtml(card.label)}</div>
+            <div class="text-xl font-bold ${card.color} tabular-nums mt-2">${Utils.formatCurrency(card.value, currency)}</div></div>
+          <div class="kpi-icon-box"><i data-lucide="${card.icon}"></i></div>
+        </article>
+      `).join('');
+
+      const head = document.getElementById('dashboard-daily-sales-head');
+      const body = document.getElementById('dashboard-daily-sales-rows');
+      const withExpenses = history.includesExpenses === true;
+      if (head) head.innerHTML = `<tr><th>Date</th><th class="text-right">Credit Sales</th><th class="text-right">Collections</th>${withExpenses ? '<th class="text-right">Expenses</th><th class="text-right">Net Cash Flow</th>' : ''}</tr>`;
+      if (body) body.innerHTML = (history.rows || []).map(row => `
+        <tr><td>${Utils.formatDate(row.date)}</td>
+          <td class="text-right font-semibold">${Utils.formatCurrency(row.creditSales, currency)}</td>
+          <td class="text-right font-semibold text-teal">${Utils.formatCurrency(row.collections, currency)}</td>
+          ${withExpenses ? `<td class="text-right">${Utils.formatCurrency(row.expenses, currency)}</td><td class="text-right font-semibold ${row.netCashFlow < 0 ? 'text-danger' : 'text-primary'}">${Utils.formatCurrency(row.netCashFlow, currency)}</td>` : ''}
+        </tr>
+      `).join('') || `<tr><td colspan="${withExpenses ? 5 : 3}" class="text-center text-secondary">No daily records are available for this month.</td></tr>`;
+      Utils.refreshIcons();
+    },
+
+    renderCashFlow(data, currency) {
+      const section = document.getElementById('dashboard-cashflow-section');
+      const upsell = document.getElementById('dashboard-expense-upgrade');
+      const summary = document.getElementById('dashboard-cashflow-summary');
+      const expenseList = document.getElementById('dashboard-expense-list');
+      const form = document.getElementById('dashboard-expense-form');
+      const monthFilter = document.getElementById('dashboard-cashflow-month-filter');
+      const canAccess = data.expenseAccess === true && data.monthlyCashFlow;
+      if (section) section.classList.toggle('hidden', !canAccess);
+      if (upsell) upsell.classList.toggle('hidden', canAccess);
+      if (!canAccess) {
+        this.destroyChart('cashFlow');
+        return;
+      }
+
+      const totals = data.monthlyCashFlow;
+      if (monthFilter) {
+        monthFilter.value = data.cashFlowMonth || monthFilter.value;
+        monthFilter.max = (data.today || '').slice(0, 7);
+      }
+      const monthLabel = document.getElementById('dashboard-cashflow-month');
+      if (monthLabel) monthLabel.textContent = `${totals.month} · through ${Utils.formatDate(totals.end)}`;
+      const symbol = Utils.getCurrencySymbol(currency).trim();
+      const summaryCards = [
+        { label: 'Total Money In (Collections)', value: totals.collections, color: 'text-teal', icon: 'arrow-down-left' },
+        { label: 'Total Money Out (Expenses)', value: totals.expenses, color: 'text-warning', icon: 'arrow-up-right' },
+        { label: 'Net Cash Flow (In − Out)', value: totals.net, color: totals.net < 0 ? 'text-danger' : 'text-primary', icon: 'activity' }
+      ];
+      if (summary) summary.innerHTML = summaryCards.map(card => `
+        <article class="kpi-card dashboard-cashflow-kpi">
+          <div><div class="text-xs font-semibold text-secondary uppercase">${Utils.escapeHtml(card.label)}</div>
+            <div class="text-xl font-bold ${card.color} tabular-nums mt-2">${Utils.formatCurrency(card.value, currency)}</div></div>
+          <div class="kpi-icon-box"><i data-lucide="${card.icon}"></i></div>
+        </article>
+      `).join('');
+
+      const currencySymbol = document.getElementById('expense-currency-symbol');
+      if (currencySymbol) currencySymbol.textContent = symbol;
+      const expenseDate = document.getElementById('expense-date');
+      if (expenseDate) {
+        expenseDate.max = data.today;
+        const monthChanged = monthFilter && monthFilter.dataset.loadedMonth !== data.cashFlowMonth;
+        if (!expenseDate.value || monthChanged) {
+          const isCurrentMonth = data.cashFlowMonth === data.today.slice(0, 7);
+          const defaultDay = isCurrentMonth ? data.today.slice(-2) : String(new Date(Number(data.cashFlowMonth.slice(0, 4)), Number(data.cashFlowMonth.slice(5, 7)), 0).getDate()).padStart(2, '0');
+          expenseDate.value = `${data.cashFlowMonth}-${defaultDay}`;
+        }
+        if (monthFilter) monthFilter.dataset.loadedMonth = data.cashFlowMonth;
+      }
+      const canManage = data.canManageExpenses === true;
+      if (form) {
+        form.querySelectorAll('input, select, button').forEach(input => { input.disabled = !canManage; });
+        let notice = form.querySelector('.expense-role-notice');
+        if (!canManage && !notice) {
+          notice = document.createElement('p');
+          notice.className = 'text-xs text-secondary expense-role-notice';
+          notice.textContent = 'You can view expenses, but your staff role cannot record or void them.';
+          form.querySelector('.card-body')?.appendChild(notice);
+        } else if (canManage && notice) notice.remove();
+      }
+
+      const rows = data.monthlyExpenses || [];
+      if (expenseList) {
+        expenseList.innerHTML = rows.length ? rows.map(expense => `
+          <tr>
+            <td>${Utils.formatDate(expense.date)}</td>
+            <td><strong>${Utils.escapeHtml(expense.categoryLabel)}</strong><div class="table-cell-sub">${Utils.escapeHtml(expense.note || '—')}</div></td>
+            <td class="text-right font-semibold">${Utils.formatCurrency(expense.amount, currency)}</td>
+            <td>${canManage ? `<button type="button" class="btn btn-sm btn-ghost text-danger" data-void-expense="${Number(expense.id)}" aria-label="Void expense">Void</button>` : '—'}</td>
+          </tr>
+        `).join('') : '<tr><td colspan="4" class="text-center text-secondary">No expenses recorded for this month yet.</td></tr>';
+        expenseList.querySelectorAll('[data-void-expense]').forEach(button => {
+          button.onclick = async () => {
+            if (!window.confirm('Void this expense? It will be removed from totals while its audit record is kept.')) return;
+            button.disabled = true;
+            try {
+              await App.API.voidExpense(button.dataset.voidExpense);
+              await this.renderAll();
+            } catch (error) {
+              button.disabled = false;
+              Utils.showToast(error.message || 'Could not void this expense.', 'danger', 'Expense Not Updated');
+            }
+          };
+        });
+      }
+
+      this.renderCashFlowChart(data.cashFlowChart, currency);
+    },
+
+    renderCashFlowChart(data, currency) {
+      if (typeof window.Chart === 'undefined' || !data) return;
+      this.destroyChart('cashFlow');
+      const canvas = document.getElementById('chart-monthly-cash-flow');
+      if (!canvas) return;
+      this.chartInstances.cashFlow = new Chart(canvas, {
+        type: 'bar',
+        data: {
+          labels: data.months,
+          datasets: [
+            { label: 'Collections', data: data.collections, backgroundColor: '#0D9488', borderRadius: 5 },
+            { label: 'Expenses', data: data.expenses, backgroundColor: '#F59E0B', borderRadius: 5 },
+            { type: 'line', label: 'Net cash flow', data: data.net, borderColor: '#2563EB', backgroundColor: '#2563EB', borderWidth: 2.5, tension: .3, pointRadius: 3 }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8, font: { family: 'Inter', size: 12 } } } },
+          scales: {
+            y: { ticks: { callback: value => Utils.formatCompactCurrency(value, currency) }, grid: { color: '#F1F5F9' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
     },
 
     renderInventoryOverview(inventory) {
@@ -96,6 +308,16 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
 
       const summary = inventory.summary;
       const alertItems = inventory.alerts || [];
+      const products = Array.isArray(inventory.products) ? inventory.products : [];
+      const formatQuantity = value => (Number(value) || 0).toLocaleString(undefined, { maximumFractionDigits: 3 });
+      const stockByUnit = products.reduce((totals, product) => {
+        const unit = String(product.unit || 'Units').trim() || 'Units';
+        totals[unit] = (totals[unit] || 0) + (Number(product.quantity) || 0);
+        return totals;
+      }, {});
+      const stockTotalsLabel = Object.entries(stockByUnit).map(([unit, quantity]) => `${formatQuantity(quantity)} ${unit}`).join(' · ') || '0';
+      const statusLabel = status => status === 'out_of_stock' ? 'Out of stock' : status === 'low_stock' ? 'Low stock' : 'In stock';
+      const statusClass = status => status === 'out_of_stock' ? 'badge-danger' : status === 'low_stock' ? 'badge-warning' : 'badge-success';
 
       container.innerHTML = `
         <div class="card-header">
@@ -122,8 +344,8 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
               <div class="text-xl font-bold text-primary tabular-nums mt-1">${summary.totalGoods.toLocaleString()}</div>
             </div>
             <div class="kpi-card" style="padding:14px 16px;">
-              <div class="text-xs font-semibold text-secondary uppercase">Total Stock Quantity</div>
-              <div class="text-xl font-bold text-teal tabular-nums mt-1">${summary.totalStockQuantity.toLocaleString()}</div>
+              <div class="text-xs font-semibold text-secondary uppercase">Stock by Unit</div>
+              <div class="text-xl font-bold text-teal tabular-nums mt-1">${Utils.escapeHtml(stockTotalsLabel)}</div>
             </div>
             <div class="kpi-card" style="padding:14px 16px;">
               <div class="text-xs font-semibold text-secondary uppercase">Low Stock</div>
@@ -159,6 +381,48 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
               </div>
             </div>
           ` : ''}
+
+          <div class="mt-4">
+            <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+              <div>
+                <h3 class="font-semibold text-primary">Goods in Inventory</h3>
+                <div class="text-xs text-secondary">All ${products.length.toLocaleString()} active goods saved for this business</div>
+              </div>
+              <a href="${Utils.resolvePath('pages/inventory.html')}" class="text-xs font-semibold">Open Inventory &amp; Goods &rarr;</a>
+            </div>
+            ${products.length ? `
+              <div class="table-container" style="max-height:480px;overflow:auto;">
+                <table class="data-table">
+                  <thead><tr>
+                    <th>Product</th><th>Category / Supplier</th><th>Stock</th><th>Reorder level</th>
+                    <th>Cost price</th><th>Selling price</th><th>Location stock</th><th>Status</th><th>Updated</th>
+                  </tr></thead>
+                  <tbody>
+                    ${products.map(product => {
+                      const locations = Array.isArray(product.locations) ? product.locations : [];
+                      const locationText = locations.length
+                        ? locations.map(location => `${Utils.escapeHtml(location.location)}: ${formatQuantity(location.quantity)} ${Utils.escapeHtml(product.unit || 'units')}`).join('<br>')
+                        : 'Not assigned';
+                      return `<tr>
+                        <td><div class="font-semibold">${Utils.escapeHtml(product.name)}</div>
+                          <div class="text-xs text-secondary">${Utils.escapeHtml(product.sku || 'No SKU')}</div>
+                          ${product.description ? `<div class="text-xs text-secondary">${Utils.escapeHtml(product.description)}</div>` : ''}</td>
+                        <td><div>${Utils.escapeHtml(product.category || 'General Goods')}</div>
+                          <div class="text-xs text-secondary">${Utils.escapeHtml(product.supplier || 'No supplier')}</div></td>
+                        <td class="font-semibold tabular-nums">${formatQuantity(product.quantity)} ${Utils.escapeHtml(product.unit || 'units')}</td>
+                        <td class="tabular-nums">${formatQuantity(product.low_stock_threshold)} ${Utils.escapeHtml(product.unit || 'units')}</td>
+                        <td class="tabular-nums">${Utils.formatCurrency(Number(product.cost_price) || 0, currency)}</td>
+                        <td class="tabular-nums">${Utils.formatCurrency(Number(product.selling_price) || 0, currency)}</td>
+                        <td class="text-xs">${locationText}</td>
+                        <td><span class="badge ${statusClass(product.status)}">${statusLabel(product.status)}</span></td>
+                        <td class="text-xs">${Utils.escapeHtml(String(product.last_updated || product.date_added || '').slice(0, 10) || '—')}</td>
+                      </tr>`;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            ` : '<div class="empty-state">No goods have been added to this business inventory yet.</div>'}
+          </div>
         </div>
       `;
     },
@@ -260,8 +524,8 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
         <article class="kpi-card">
           <div class="kpi-card-top">
             <div>
-              <div class="kpi-label">3. Total Credit Sales</div>
-              <div class="kpi-value mt-2">${Utils.formatCurrency(m.totalCreditSales, currency)}</div>
+              <div class="kpi-label">3. Today's Sales</div>
+              <div class="kpi-value mt-2">${Utils.formatCurrency(m.todaySales || 0, currency)}</div>
             </div>
             <div class="kpi-icon-box kpi-icon-blue">
               <i data-lucide="shopping-bag"></i>
@@ -269,9 +533,9 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
           </div>
           <div class="kpi-footer">
             <span class="kpi-trend up-good">
-              <i data-lucide="calendar-range"></i> Selected reporting period
+              <i data-lucide="calendar-check"></i> ${Utils.formatCurrency(m.todayCollections || 0, currency)} collected today
             </span>
-            <span>Cumulative credit dispatched</span>
+            <span>Credit sales recorded today</span>
           </div>
         </article>
 

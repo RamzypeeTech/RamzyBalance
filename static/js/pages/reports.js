@@ -44,8 +44,62 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
       try {
         await App.API.loadBusinessDataFromBackend();
         this.renderAll();
+        await this.renderProTools();
       } catch (err) {
         Utils.showToast(err.message || 'Report data could not be loaded from the database.', 'danger', 'Reports Load Failed');
+      }
+    },
+
+    async renderProTools() {
+      let container = document.getElementById('pro-plan-tools');
+      if (!container) {
+        container = document.createElement('section');
+        container.id = 'pro-plan-tools';
+        container.style.marginTop = '28px';
+        (document.querySelector('main') || document.querySelector('.page-content') || document.body).appendChild(container);
+      }
+      const subscription = App.API.getCurrentSubscription ? App.API.getCurrentSubscription() : {};
+      if (subscription.plan_id !== 'pro' || subscription.status !== 'active') {
+        container.innerHTML = `<div class="card"><div class="card-body"><h2 class="card-title">Pro controls: profit, supplier debt &amp; audit</h2><p class="text-secondary">Debtor aging, true profit reporting, supplier invoices, owner audit history and warehouse stock splits are reserved for the active Pro plan.</p><a class="btn btn-primary" href="pricing.html">View Pro Plan</a></div></div>`;
+        return;
+      }
+      try {
+        const month = Utils.getTodayISO().slice(0, 7);
+        const [analytics, supplierData, auditRows] = await Promise.all([
+          App.API.drfRequest(`/api/pro/analytics/?month=${encodeURIComponent(month)}`),
+          App.API.drfRequest('/api/pro/suppliers/invoices/'),
+          App.API.drfRequest('/api/pro/audit/').catch(() => [])
+        ]);
+        const org = App.API.getActiveOrg();
+        const aging = analytics.aging || {};
+        const profit = analytics.profitability || {};
+        const bucketCards = Object.entries(aging).map(([key, row]) => `<div class="kpi-card"><div class="kpi-label">${Utils.escapeHtml(row.label)}</div><div class="kpi-value">${Utils.formatCurrency(row.amount, org.currency)}</div><div class="text-xs text-secondary">${row.customer_count} customers</div></div>`).join('');
+        const products = (profit.products || []).slice(0, 12).map(row => `<tr><td>${Utils.escapeHtml(row.name)}</td><td class="text-right">${Utils.formatCurrency(row.sales, org.currency)}</td><td class="text-right">${row.cost_known ? Utils.formatCurrency(row.cogs, org.currency) : 'Cost not matched'}</td><td class="text-right">${row.cost_known ? Utils.formatCurrency(row.gross_profit, org.currency) : 'Unavailable'}</td></tr>`).join('') || '<tr><td colspan="4">No linked product sales recorded this month.</td></tr>';
+        const suppliers = (supplierData.invoices || []).map(row => `<tr><td>${Utils.escapeHtml(row.supplier_name)}</td><td>${Utils.escapeHtml(row.invoice_number)}</td><td>${Utils.escapeHtml(row.due_date || '—')}</td><td class="text-right">${Utils.formatCurrency(row.balance, org.currency)}</td><td>${Utils.escapeHtml(row.status)}</td><td><button class="btn btn-sm btn-outline" data-supplier-pay="${row.id}" ${row.balance <= 0 ? 'disabled' : ''}>Record payment</button></td></tr>`).join('') || '<tr><td colspan="6">No supplier invoices recorded.</td></tr>';
+        const audit = (auditRows || []).slice(0, 30).map(row => `<tr><td>${Utils.escapeHtml(new Date(row.created_at).toLocaleString())}</td><td>${Utils.escapeHtml(row.actor)}</td><td>${Utils.escapeHtml(row.action)}</td><td>${Utils.escapeHtml(row.reference || `${row.object_type} ${row.object_id}`)}</td><td><details><summary>Before / after</summary><pre style="white-space:pre-wrap">${Utils.escapeHtml(JSON.stringify({ before: row.before, after: row.after, reason: row.reason }, null, 2))}</pre></details></td></tr>`).join('') || '<tr><td colspan="5">No audit events have been recorded yet.</td></tr>';
+        container.innerHTML = `
+          <div class="card mb-4"><div class="card-header"><div><h2 class="card-title">Pro debtor aging</h2><p class="text-xs text-secondary">Outstanding invoice balances grouped by days past due.</p></div></div><div class="card-body"><div class="kpi-grid-4">${bucketCards}</div></div></div>
+          <div class="card mb-4"><div class="card-header"><div><h2 class="card-title">Net profit &amp; product margins · ${Utils.escapeHtml(month)}</h2><p class="text-xs text-secondary">Sales − cost of goods sold − expenses. Product costs are snapshotted when a sale line matches an inventory item.</p></div></div><div class="card-body"><div class="kpi-grid-4"><div class="kpi-card"><div class="kpi-label">Sales</div><div class="kpi-value">${Utils.formatCurrency(profit.sales, org.currency)}</div></div><div class="kpi-card"><div class="kpi-label">Known Cost of Goods</div><div class="kpi-value">${Utils.formatCurrency(profit.cogs, org.currency)}</div></div><div class="kpi-card"><div class="kpi-label">Expenses</div><div class="kpi-value">${Utils.formatCurrency(profit.expenses, org.currency)}</div></div><div class="kpi-card"><div class="kpi-label">Net Profit</div><div class="kpi-value">${profit.cogs_complete ? Utils.formatCurrency(profit.net_profit, org.currency) : 'Incomplete costs'}</div></div></div><p class="text-xs text-secondary mt-2">Product cost coverage: ${profit.cost_coverage_percent}% (${profit.known_lines}/${profit.total_lines} sale lines have a matched inventory cost). A complete Net Profit is shown only when every recorded sale line has a known cost.</p><div class="table-responsive mt-4"><table class="data-table"><thead><tr><th>Product</th><th class="text-right">Sales</th><th class="text-right">COGS</th><th class="text-right">Gross Profit</th></tr></thead><tbody>${products}</tbody></table></div></div></div>
+          <div class="card mb-4"><div class="card-header"><div><h2 class="card-title">Supplier invoices &amp; accounts payable</h2><p class="text-xs text-secondary">Outstanding supplier balance: ${Utils.formatCurrency(supplierData.outstanding, org.currency)}</p></div></div><div class="card-body"><form id="pro-supplier-invoice-form" class="form-grid"><div class="form-group"><label class="form-label">Supplier</label><input name="supplier_name" class="form-control" required maxlength="200"></div><div class="form-group"><label class="form-label">Supplier invoice number</label><input name="invoice_number" class="form-control" required maxlength="80"></div><div class="form-group"><label class="form-label">Amount</label><input name="amount" type="number" min="0.01" step="0.01" class="form-control" required></div><div class="form-group"><label class="form-label">Issue date</label><input name="issue_date" type="date" max="${Utils.getTodayISO()}" class="form-control" value="${Utils.getTodayISO()}" required></div><div class="form-group"><label class="form-label">Due date (optional)</label><input name="due_date" type="date" class="form-control"></div><div class="form-group"><label class="form-label">Supplier phone (optional)</label><input name="supplier_phone" class="form-control" maxlength="32"></div><div class="form-group form-col-full"><label class="form-label">Notes (optional)</label><input name="notes" class="form-control" maxlength="500"></div><div class="form-group form-col-full"><label class="form-label">Reason for a past-dated supplier invoice (owner only)</label><input name="auditReason" class="form-control" maxlength="500"></div><div class="form-group form-col-full"><button class="btn btn-primary" type="submit">Record Supplier Invoice</button></div></form><div class="table-responsive mt-4"><table class="data-table"><thead><tr><th>Supplier</th><th>Invoice</th><th>Due</th><th class="text-right">Balance</th><th>Status</th><th></th></tr></thead><tbody>${suppliers}</tbody></table></div></div></div>
+          <div class="card"><div class="card-header"><div><h2 class="card-title">Pro anti-fraud audit trail</h2><p class="text-xs text-secondary">Recent edits, voids, sales, payments, price changes and inventory activity.</p></div></div><div class="table-responsive"><table class="data-table"><thead><tr><th>When</th><th>Who</th><th>Action</th><th>Record</th><th>Values / reason</th></tr></thead><tbody>${audit}</tbody></table></div></div>`;
+        const form = document.getElementById('pro-supplier-invoice-form');
+        form.addEventListener('submit', async event => {
+          event.preventDefault();
+          const payload = Object.fromEntries(new FormData(form).entries());
+          try { await App.API.drfRequest('/api/pro/suppliers/invoices/', { method: 'POST', body: JSON.stringify(payload) }); await this.renderProTools(); }
+          catch (error) { Utils.showToast(error.message || 'Supplier invoice could not be saved.', 'danger'); }
+        });
+        container.querySelectorAll('[data-supplier-pay]').forEach(button => button.addEventListener('click', async () => {
+          const invoiceId = button.getAttribute('data-supplier-pay');
+          const amount = window.prompt('Enter the supplier payment amount:');
+          if (!amount) return;
+          const reference = window.prompt('Payment reference (optional):') || '';
+          try { await App.API.drfRequest(`/api/pro/suppliers/invoices/${encodeURIComponent(invoiceId)}/payments/`, { method: 'POST', body: JSON.stringify({ amount, date: Utils.getTodayISO(), reference, method: 'Bank Transfer' }) }); await this.renderProTools(); }
+          catch (error) { Utils.showToast(error.message || 'Supplier payment could not be recorded.', 'danger'); }
+        }));
+        Utils.refreshIcons();
+      } catch (error) {
+        container.innerHTML = `<div class="card"><div class="card-body"><h2 class="card-title">Pro controls could not load</h2><p class="text-secondary">${Utils.escapeHtml(error.message || 'Reload this page to retry.')}</p></div></div>`;
       }
     },
 
@@ -101,15 +155,16 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
       const org = App.API.getActiveOrg();
       const today = Utils.getTodayISO();
       const buckets = {
-        b0_30: { label: '0–30 Days (Current)', amount: 0, count: 0, invoices: [] },
-        b31_60: { label: '31–60 Days Past Issue', amount: 0, count: 0, invoices: [] },
-        b61_90: { label: '61–90 Days Past Issue', amount: 0, count: 0, invoices: [] },
-        b90_plus: { label: '90+ Days (Critical)', amount: 0, count: 0, invoices: [] }
+        b0_30: { label: '0–30 Days Overdue', amount: 0, count: 0, invoices: [] },
+        b31_60: { label: '31–60 Days Overdue', amount: 0, count: 0, invoices: [] },
+        b61_90: { label: '61–90 Days Overdue', amount: 0, count: 0, invoices: [] },
+        b90_plus: { label: '90+ Days Overdue', amount: 0, count: 0, invoices: [] }
       };
 
       (org.invoices || []).forEach(inv => {
         if (inv.remainingBalance <= 0) return;
-        const ageDays = Math.max(0, Utils.daysBetween(inv.issueDate, today));
+        if (inv.dueDate && inv.dueDate > today) return;
+        const ageDays = Math.max(0, Utils.daysBetween(inv.dueDate || inv.issueDate, today));
         if (ageDays <= 30) {
           buckets.b0_30.amount = Utils.safeAdd(buckets.b0_30.amount, inv.remainingBalance);
           buckets.b0_30.count++;
@@ -142,6 +197,12 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
     renderAgingAnalysis() {
       const container = document.getElementById('debt-aging-buckets-grid');
       if (!container) return;
+
+      const subscription = App.API.getCurrentSubscription ? App.API.getCurrentSubscription() : {};
+      if (subscription.plan_id !== 'pro' || subscription.status !== 'active') {
+        container.innerHTML = `<div class="alert-banner alert-warning"><i data-lucide="lock"></i><div class="alert-content"><div class="alert-title">Pro plan report</div><div class="alert-desc">Debtor aging by days overdue is available on the active Pro plan.</div></div></div>`;
+        return;
+      }
 
       const org = App.API.getActiveOrg();
       const b = this.computeAgingBuckets();
@@ -194,7 +255,8 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
 
       if (this.charts.agingBar) this.charts.agingBar.destroy();
       const ctx1 = document.getElementById('chart-aging-analysis');
-      if (ctx1) {
+      const subscription = App.API.getCurrentSubscription ? App.API.getCurrentSubscription() : {};
+      if (ctx1 && subscription.plan_id === 'pro' && subscription.status === 'active') {
         this.charts.agingBar = new Chart(ctx1, {
           type: 'bar',
           data: {
@@ -262,6 +324,7 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
           }
         });
       }
+      if (window.RamzyBalanceTheme) window.RamzyBalanceTheme.syncCharts();
     },
 
     renderActiveReportTable() {

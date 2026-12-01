@@ -107,6 +107,115 @@
         <!-- 6 Core Financial KPI Statistics -->
         <section class="kpi-grid-6" id="dashboard-kpi-grid" aria-label="Key Financial Statistics"></section>
 
+        <section class="card hidden" id="dashboard-daily-sales-section" aria-label="Daily sales history">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h2 class="card-title">Daily Sales History</h2>
+              <span class="card-subtitle" id="dashboard-daily-sales-month"></span>
+            </div>
+            <div class="flex items-center gap-2">
+              <label class="text-xs font-semibold text-secondary" for="dashboard-daily-sales-month-filter">Month</label>
+              <input type="month" class="form-control" id="dashboard-daily-sales-month-filter" style="width:auto;min-width:155px;" />
+              <span class="badge badge-info">Trial, Basic &amp; Pro</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="dashboard-cashflow-summary dashboard-daily-sales-summary" id="dashboard-daily-sales-summary"></div>
+            <p class="text-xs text-secondary mt-3" id="dashboard-daily-sales-note">Sales show credit goods recorded each day; collections show payments received that day.</p>
+            <div class="card mt-4">
+              <div class="card-body-flush table-responsive">
+                <table class="data-table">
+                  <thead id="dashboard-daily-sales-head"></thead>
+                  <tbody id="dashboard-daily-sales-rows"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card hidden" id="dashboard-expense-upgrade" aria-label="Pro business expenses">
+          <div class="card-body dashboard-pro-upsell">
+            <div>
+              <h2 class="card-title">Monthly Expenses &amp; Cash Flow</h2>
+              <p class="text-secondary mt-2">Track wholesale expenses and compare monthly collections, money out, and net cash flow with Pro.</p>
+            </div>
+            <a class="btn btn-primary" href="pricing.html">Upgrade to Pro</a>
+          </div>
+        </section>
+
+        <section class="card hidden" id="dashboard-cashflow-section" aria-label="Monthly cash flow and business expenses">
+          <div class="card-header">
+            <div class="card-title-group">
+              <h2 class="card-title">Monthly Cash Flow &amp; Expenses</h2>
+              <span class="card-subtitle" id="dashboard-cashflow-month"></span>
+            </div>
+            <div class="flex items-center gap-2">
+              <label class="text-xs font-semibold text-secondary" for="dashboard-cashflow-month-filter">Month</label>
+              <input type="month" class="form-control" id="dashboard-cashflow-month-filter" style="width:auto;min-width:155px;" />
+              <span class="badge badge-success">Pro</span>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="dashboard-cashflow-summary" id="dashboard-cashflow-summary"></div>
+            <div class="grid-2-col mt-4 dashboard-expense-workspace">
+              <form id="dashboard-expense-form" class="card dashboard-expense-form">
+                <div class="card-header"><h3 class="card-title">Record an Expense</h3></div>
+                <div class="card-body">
+                  <div class="form-group">
+                    <label class="form-label" for="expense-amount">Amount (<span id="expense-currency-symbol">₦</span>)</label>
+                    <input class="form-control" type="number" id="expense-amount" min="0.01" step="0.01" inputmode="decimal" required />
+                  </div>
+                  <div class="form-group mt-3">
+                    <label class="form-label" for="expense-category">Category</label>
+                    <select class="form-select" id="expense-category" required>
+                      <option value="">Choose a category</option>
+                      <option value="stock_restock">Stock / Inventory Restock</option>
+                      <option value="transport_delivery">Transport &amp; Waybill / Delivery</option>
+                      <option value="fuel_generator">Fuel / Diesel / Generator</option>
+                      <option value="staff_wages">Staff Salaries &amp; Wages</option>
+                      <option value="rent_levies">Shop Rent &amp; Market Levies</option>
+                      <option value="utilities_misc">Utilities &amp; Miscellaneous</option>
+                    </select>
+                  </div>
+                  <div class="form-group mt-3">
+                    <label class="form-label" for="expense-date">Date</label>
+                    <input class="form-control" type="date" id="expense-date" required />
+                  </div>
+                  <div class="form-group mt-3">
+                    <label class="form-label" for="expense-note">Short note <span class="text-secondary">(optional)</span></label>
+                    <input class="form-control" type="text" id="expense-note" maxlength="300" placeholder="Optional detail" />
+                  </div>
+                  <button class="btn btn-primary w-full mt-4" type="submit" id="expense-submit-btn">Save Expense</button>
+                  <p class="text-xs text-secondary mt-2" id="expense-form-message" aria-live="polite"></p>
+                </div>
+              </form>
+              <div class="card dashboard-expense-list-card">
+                <div class="card-header">
+                  <div class="card-title-group">
+                    <h3 class="card-title">This Month’s Expenses</h3>
+                    <span class="card-subtitle">Voiding a mistake preserves its audit record.</span>
+                  </div>
+                </div>
+                <div class="card-body-flush table-responsive">
+                  <table class="data-table">
+                    <thead><tr><th>Date</th><th>Category &amp; Note</th><th class="text-right">Amount</th><th>Action</th></tr></thead>
+                    <tbody id="dashboard-expense-list"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+            <div class="card mt-4">
+              <div class="card-header">
+                <div class="card-title-group">
+                  <h3 class="card-title">Collections, Expenses &amp; Net Cash Flow</h3>
+                  <span class="card-subtitle">Calendar-month totals over the last six months</span>
+                </div>
+              </div>
+              <div class="card-body"><div class="chart-canvas-wrapper"><canvas id="chart-monthly-cash-flow"></canvas></div></div>
+            </div>
+          </div>
+        </section>
+
         <!-- Inventory / Goods Stock Summary & Restock Alerts Widget -->
         <section class="card" id="dashboard-inventory-section"></section>
 
@@ -248,10 +357,10 @@
 
   <script src="{% static 'js/utils.js' %}" defer></script>
   <script src="{% static 'js/mock-data.js' %}" defer></script>
-  <script src="{% static 'js/api.js' %}" defer></script>
+  <script src="{% static 'js/api.js' %}?v=daily-sales-20261201-1" defer></script>
   <script src="{% static 'js/components/modals.js' %}" defer></script>
   <script src="{% static 'js/navigation.js' %}" defer></script>
-  <script src="{% static 'js/pages/dashboard.js' %}" defer></script>
+  <script src="{% static 'js/pages/dashboard.js' %}?v=daily-sales-20261201-1" defer></script>
   <script src="{% static 'js/app.js' %}" defer></script>
 </body>
 </html>

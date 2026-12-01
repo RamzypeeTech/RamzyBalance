@@ -20,6 +20,13 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
 
     async init() {
       this.bindEvents();
+      if (App.API.loadUserProfile) {
+        App.API.loadUserProfile().then(photo => this.renderUserPhotoPreview(photo)).catch(() => {});
+      }
+      window.addEventListener('ledger:user-profile-changed', () => {
+        const user = App.API.getActiveUser();
+        this.renderUserPhotoPreview(user.profilePhoto || '');
+      });
       try {
         await App.API.loadOrganizationSettings();
         this.populateFormValues();
@@ -84,6 +91,38 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
         });
       }
 
+      const profilePhotoInput = document.getElementById('set-user-photo-input');
+      if (profilePhotoInput) profilePhotoInput.addEventListener('change', async () => {
+        const file = profilePhotoInput.files && profilePhotoInput.files[0];
+        if (!file) return;
+        if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) {
+          profilePhotoInput.value = '';
+          Utils.showToast('Choose a PNG, JPEG, or WebP image no larger than 2 MB.', 'warning', 'Invalid Profile Picture');
+          return;
+        }
+        try {
+          const photoData = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ''));
+            reader.onerror = () => reject(new Error('The selected picture could not be read.'));
+            reader.readAsDataURL(file);
+          });
+          await App.API.saveUserProfilePhoto(photoData);
+          this.renderUserPhotoPreview(photoData);
+          Utils.showToast('Your profile picture has been saved.', 'success');
+        } catch (error) {
+          Utils.showToast(error.message || 'Profile picture could not be saved.', 'danger');
+        } finally { profilePhotoInput.value = ''; }
+      });
+      const removePhotoButton = document.getElementById('set-user-photo-remove');
+      if (removePhotoButton) removePhotoButton.addEventListener('click', async () => {
+        try {
+          await App.API.saveUserProfilePhoto('');
+          this.renderUserPhotoPreview('');
+          Utils.showToast('Your profile picture was removed.', 'success');
+        } catch (error) { Utils.showToast(error.message || 'Profile picture could not be removed.', 'danger'); }
+      });
+
       const form = document.getElementById('organization-settings-form');
       if (form) {
         form.addEventListener('submit', (e) => {
@@ -96,6 +135,9 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
     populateFormValues() {
       const org = App.API.getActiveOrg();
       const s = org.settings || {};
+      const subscription = App.API.getCurrentSubscription ? App.API.getCurrentSubscription() : {};
+      const paidDocumentFeatures = ['basic', 'pro'].includes(subscription.plan_id) && subscription.status === 'active';
+      const proFeatures = subscription.plan_id === 'pro' && subscription.status === 'active';
 
       const setVal = (id, val) => { const el = document.getElementById(id); if (el && val !== undefined) el.value = val; };
       const setChk = (id, bool) => { const el = document.getElementById(id); if (el) el.checked = Boolean(bool); };
@@ -109,6 +151,8 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
       setVal('set-tax-id', org.taxId || '');
 
       this.renderLogoPreview(org.logoData || '');
+      const user = App.API.getActiveUser();
+      this.renderUserPhotoPreview(user.profilePhoto || '');
 
       // 2. Financial Settings
       setVal('set-currency', org.currency);
@@ -116,6 +160,32 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
       setVal('set-invoice-prefix', s.invoicePrefix || 'INV');
       setVal('set-receipt-prefix', s.receiptPrefix || 'RCP');
       setVal('set-invoice-footer', s.invoiceFooterNote || '');
+      setVal('set-bank-name', s.bankName || '');
+      setVal('set-bank-account-name', s.bankAccountName || '');
+      setVal('set-bank-account-number', s.bankAccountNumber || '');
+      ['set-bank-name', 'set-bank-account-name', 'set-bank-account-number', 'set-logo-input'].forEach(id => {
+        const field = document.getElementById(id);
+        if (field) {
+          field.disabled = !paidDocumentFeatures;
+          field.title = paidDocumentFeatures ? '' : 'Available on the Basic plan and above.';
+        }
+      });
+      const overridePin = document.getElementById('set-owner-override-pin');
+      if (overridePin) {
+        overridePin.disabled = !proFeatures;
+        overridePin.placeholder = org.creditOverridePinConfigured ? 'PIN is configured; enter a new PIN to replace it' : 'Set a 4–8 digit owner PIN';
+      }
+      const clearOverridePin = document.getElementById('set-clear-owner-override-pin');
+      if (clearOverridePin) {
+        clearOverridePin.checked = false;
+        clearOverridePin.disabled = !proFeatures || !org.creditOverridePinConfigured;
+      }
+      const overrideStatus = document.getElementById('set-owner-override-pin-status');
+      if (overrideStatus) overrideStatus.textContent = org.creditOverridePinConfigured
+        ? 'An owner PIN is configured. Staff cannot override credit blocks.'
+        : 'Set a PIN to enable owner-only Pro overrides. Staff cannot override credit blocks.';
+      const whatsappToggle = document.getElementById('set-notif-whatsapp');
+      if (whatsappToggle) whatsappToggle.disabled = !proFeatures;
       ['bank', 'pos', 'cash', 'other'].forEach(key => {
         const el = document.getElementById(`set-method-${key}`);
         const method = { bank: 'Bank Transfer', pos: 'POS', cash: 'Cash', other: 'Other' }[key];
@@ -138,6 +208,7 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
       // 5. Notification Settings
       setChk('set-notif-email', s.emailNotifications !== false);
       setChk('set-notif-sms', s.smsPaymentAlerts !== false);
+      setChk('set-notif-whatsapp', s.whatsappPaymentAlerts !== false);
       setChk('set-notif-credit', s.creditThresholdAlerts !== false);
       setChk('set-notif-digest', s.dailySummaryDigest !== false);
 
@@ -154,6 +225,15 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
         const org = App.API.getActiveOrg();
         avatarPreview.textContent = org.shortCode || Utils.getInitials(org.name);
       }
+    },
+
+    renderUserPhotoPreview(data) {
+      const preview = document.getElementById('set-user-photo-preview');
+      if (!preview) return;
+      const user = App.API.getActiveUser();
+      preview.innerHTML = data
+        ? `<img src="${Utils.escapeHtml(data)}" alt="Your profile picture" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;" />`
+        : Utils.escapeHtml(Utils.getInitials(user.name));
     },
 
     renderSubscriptionSettingsPanel() {
@@ -289,6 +369,9 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
         invoicePrefix: document.getElementById('set-invoice-prefix').value.trim() || 'INV',
         receiptPrefix: document.getElementById('set-receipt-prefix').value.trim() || 'RCP',
         invoiceFooterNote: document.getElementById('set-invoice-footer').value.trim(),
+        bankName: document.getElementById('set-bank-name').value.trim(),
+        bankAccountName: document.getElementById('set-bank-account-name').value.trim(),
+        bankAccountNumber: document.getElementById('set-bank-account-number').value.trim(),
         defaultCreditLimit: Number(document.getElementById('set-default-limit').value),
         warningThresholdPercent: Number(document.getElementById('set-warning-threshold').value) || 80,
         blockOnExceedLimit: document.getElementById('set-block-on-exceed').checked,
@@ -298,6 +381,7 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
         twoFactorAdmin: document.getElementById('set-2fa-admin').checked,
         emailNotifications: document.getElementById('set-notif-email').checked,
         smsPaymentAlerts: document.getElementById('set-notif-sms').checked,
+        whatsappPaymentAlerts: document.getElementById('set-notif-whatsapp').checked,
         creditThresholdAlerts: document.getElementById('set-notif-credit').checked,
         dailySummaryDigest: document.getElementById('set-notif-digest').checked,
         paymentMethods: ['bank', 'pos', 'cash', 'other'].filter(key => document.getElementById(`set-method-${key}`).checked)
@@ -305,12 +389,18 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
 
       settings.paymentMethods = settings.paymentMethods.map(key => ({ bank: 'Bank Transfer', pos: 'POS', cash: 'Cash', other: 'Other' })[key]);
       try {
-        await App.API.updateOrganizationSettings({
+        const settingsPayload = {
           businessName, businessType, address, phone, email, currency,
           taxId: document.getElementById('set-tax-id').value.trim(),
           logoData: this.pendingLogoData === null ? (App.API.getActiveOrg().logoData || '') : this.pendingLogoData,
           settings
-        });
+        };
+        const overridePin = document.getElementById('set-owner-override-pin');
+        const clearOverridePin = document.getElementById('set-clear-owner-override-pin');
+        if (clearOverridePin && clearOverridePin.checked) settingsPayload.creditOverridePin = '';
+        else if (overridePin && overridePin.value.trim()) settingsPayload.creditOverridePin = overridePin.value.trim();
+        await App.API.updateOrganizationSettings(settingsPayload);
+        if (overridePin) overridePin.value = '';
         this.pendingLogoData = null;
         this.populateFormValues();
         Utils.showToast(`Organization settings saved for ${businessName} (${currency}).`, 'success', 'Settings Saved');

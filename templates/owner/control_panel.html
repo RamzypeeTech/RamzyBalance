@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Platform Control Room | RamzyBalance</title>
+  <style>
+    :root{font-family:Inter,Segoe UI,Arial,sans-serif;color:#172033;background:#f4f7fb;font-synthesis:none;--navy:#10233f;--teal:#0f9f92;--teal-soft:#e6f7f5}*{box-sizing:border-box}body{margin:0}.shell{max-width:1440px;margin:auto;padding:28px 24px 60px}.top{display:flex;justify-content:space-between;align-items:center;gap:18px;margin-bottom:22px;padding:20px 22px;border-radius:16px;background:linear-gradient(120deg,var(--navy),#17385a);color:white;box-shadow:0 8px 22px #10233f22}.eyebrow{color:#8ce4d7;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}.top h1{margin:5px 0;font-size:28px}.top p{margin:0;color:#cbd8e7}.top-actions{display:flex;gap:9px;flex-wrap:wrap}.pill{border-radius:999px;padding:8px 12px;background:#ffffff18;color:white;font-weight:650;font-size:12px}.metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin:22px 0}.card,.panel{background:#fff;border:1px solid #e4e9f1;border-radius:14px;box-shadow:0 3px 14px #14243b08}.metric{padding:18px;border-top:3px solid var(--teal)}.metric span{display:block;color:#63718a;font-size:13px}.metric strong{display:block;margin-top:8px;font-size:24px;color:var(--navy)}.panel{padding:20px;margin-top:18px}.panel h2{font-size:18px;margin:0 0 15px;color:var(--navy)}.subtle{color:#64748b;font-size:13px}.table-wrap{width:100%;overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:780px}th,td{padding:12px 10px;text-align:left;border-bottom:1px solid #edf0f5;font-size:13px;vertical-align:middle}th{color:#6a778d;font-size:11px;text-transform:uppercase;letter-spacing:.06em}td strong{font-size:13px}.form-inline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}button,.button{border:0;border-radius:8px;padding:8px 11px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;text-decoration:none;white-space:nowrap}.approve{background:#e4f7ec;color:#14733b}.reject,.danger{background:#fee9e7;color:#a92f28}.neutral{background:#edf2f8;color:#334155}.filters{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:14px}.filters input,.filters select{background:white;border:1px solid #d9e0eb;border-radius:8px;padding:9px 11px;font:inherit;font-size:13px}.filters input{min-width:220px}.badge{display:inline-block;padding:5px 8px;border-radius:999px;font-size:11px;font-weight:700;background:#e9efff;color:#3651a3}.badge.pro{background:#eee9ff;color:#6437a5}.badge.basic{background:#e3f7f0;color:#167653}.badge.trial{background:#fff3db;color:#8a5b00}.badge.off{background:#fee9e7;color:#a92f28}.notice{padding:11px 14px;border-radius:9px;margin:8px 0;background:#edf4ff;color:#24466f;font-size:13px}.notice.success{background:#e8f8ef;color:#176239}.notice.error{background:#fff0ef;color:#96362f}.pagination{display:flex;justify-content:space-between;align-items:center;margin-top:14px;color:#64748b;font-size:13px}.blank{padding:20px;color:#64748b;text-align:center}.small{font-size:11px;color:#718096;margin-top:4px}.top-link{display:inline-block;border:1px solid #ffffff44;border-radius:8px;padding:8px 11px;color:white;text-decoration:none;font-size:12px;font-weight:700}
+    @media(max-width:1000px){.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:620px){.shell{padding:20px 14px 40px}.top{align-items:flex-start;flex-direction:column}.top h1{font-size:24px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.metric{padding:14px}.metric strong{font-size:20px}.panel{padding:15px}.filters input{min-width:100%}}
+  </style>
+</head>
+<body>
+<main class="shell">
+  <header class="top">
+    <div><div class="eyebrow">RamzyBalance · Platform Owner</div><h1>Control room</h1><p>Review subscription requests and manage merchant access.</p></div>
+    <div class="top-actions"><a class="top-link" href="{% url 'admin:index' %}">All platform records</a><a class="top-link" href="/pages/dashboard.html">Merchant site</a><div class="pill">{{ request.user.email|default:request.user.username }}</div></div>
+  </header>
+
+  {% for message in messages %}<div class="notice {{ message.tags }}">{{ message }}</div>{% endfor %}
+
+  <section class="metrics" aria-label="Platform summary">
+    <div class="card metric"><span>Total businesses</span><strong>{{ total_businesses }}</strong></div>
+    <div class="card metric"><span>Active paid subscriptions</span><strong>{{ active_paid }}</strong></div>
+    <div class="card metric"><span>Active trials</span><strong>{{ active_trials }}</strong></div>
+    <div class="card metric"><span>Pending billing requests</span><strong>{{ pending_count }}</strong></div>
+    <div class="card metric"><span>Confirmed revenue</span><strong>₦{{ confirmed_revenue|floatformat:2 }}</strong></div>
+  </section>
+
+  <section class="panel">
+    <h2>Pending subscription payments</h2>
+    <p class="subtle">These are payment requests recorded by the app. Confirm the external payment before approving; checkout verification is not yet connected to a payment provider.</p>
+    {% if pending_payments %}<div class="table-wrap"><table>
+      <thead><tr><th>Business</th><th>Reference / channel</th><th>Amount</th><th>Plan</th><th>Submitted</th><th>Actions</th></tr></thead>
+      <tbody>{% for payment in pending_payments %}
+        <tr>
+          <td><strong>{{ payment.organization.name }}</strong><div class="small">{{ payment.organization.email }}</div></td>
+          <td>{{ payment.reference }}<div class="small">{{ payment.method }}</div></td>
+          <td>{{ payment.currency }} {{ payment.amount|floatformat:2 }}</td>
+          <td>{{ payment.plan_name }}</td>
+          <td>{{ payment.created_at|date:"d M Y, H:i" }}</td>
+          <td><div class="form-inline">
+            <form method="post" action="{% url 'owner-approve-payment' payment.pk %}">{% csrf_token %}<button class="approve" type="submit">Approve · +30 days</button></form>
+            <form method="post" action="{% url 'owner-reject-payment' payment.pk %}" class="form-inline">{% csrf_token %}<input type="text" name="rejection_note" maxlength="500" placeholder="Optional rejection note"><button class="reject" type="submit">Reject</button></form>
+          </div></td>
+        </tr>
+      {% endfor %}</tbody>
+    </table></div>{% else %}<div class="blank">There are no pending billing requests.</div>{% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>Business directory</h2>
+    <form method="get" class="filters">
+      <input type="search" name="q" value="{{ q }}" placeholder="Search business, owner, email, phone" aria-label="Search businesses">
+      <select name="status" aria-label="Filter by status"><option value="">All statuses</option><option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active</option><option value="suspended" {% if status_filter == 'suspended' %}selected{% endif %}>Suspended</option><option value="trial" {% if status_filter == 'trial' %}selected{% endif %}>Trialing</option><option value="expired" {% if status_filter == 'expired' %}selected{% endif %}>Expired / cancelled</option></select>
+      <select name="plan" aria-label="Filter by plan"><option value="">All plans</option><option value="trial" {% if plan_filter == 'trial' %}selected{% endif %}>Trial</option><option value="basic" {% if plan_filter == 'basic' %}selected{% endif %}>Basic</option><option value="pro" {% if plan_filter == 'pro' %}selected{% endif %}>Pro</option></select>
+      <button class="neutral" type="submit">Apply filters</button><a class="button neutral" href="{% url 'owner-control' %}">Clear</a>
+    </form>
+    {% if businesses %}<div class="table-wrap"><table>
+      <thead><tr><th>Business / owner</th><th>Plan</th><th>Expiry</th><th>Access</th><th>Customers</th><th>Quick actions</th></tr></thead>
+      <tbody>{% for business in businesses %}
+        <tr>
+          <td><strong>{{ business.name }}</strong><div class="small">{{ business.owner.get_full_name|default:business.owner.email }} · {{ business.email }}</div><a class="small" href="{% url 'admin:ledgerbook_organization_change' business.pk %}">Open admin record</a></td>
+          <td>{% if business.control_subscription.plan_id %}<span class="badge {{ business.control_subscription.plan_id }}">{{ business.control_subscription.plan_name }}</span><div class="small">{{ business.control_subscription.status|title }}</div>{% else %}<span class="badge trial">No subscription</span>{% endif %}</td>
+          <td>{% if business.control_subscription.expires_at %}{{ business.control_subscription.expires_at|date:"d M Y" }}{% else %}—{% endif %}</td>
+          <td>{% if business.is_active %}<span class="badge basic">Active</span>{% else %}<span class="badge off">Suspended</span>{% endif %}</td>
+          <td>{{ business.customer_count }}</td>
+          <td><div class="form-inline">
+            <form method="post" action="{% url 'owner-extend-subscription' business.pk %}">{% csrf_token %}<input type="hidden" name="days" value="30"><button class="neutral" type="submit">Extend +30d</button></form>
+            <form method="post" action="{% url 'owner-toggle-business' business.pk %}">{% csrf_token %}<button class="{% if business.is_active %}danger{% else %}approve{% endif %}" type="submit">{% if business.is_active %}Suspend{% else %}Activate{% endif %}</button></form>
+          </div></td>
+        </tr>
+      {% endfor %}</tbody>
+    </table></div>
+    <nav class="pagination" aria-label="Business pages">
+      <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }} · {{ page_obj.paginator.count }} businesses</span>
+      <span>{% if page_obj.has_previous %}<a class="button neutral" href="?q={{ q|urlencode }}&status={{ status_filter|urlencode }}&plan={{ plan_filter|urlencode }}&page={{ page_obj.previous_page_number }}">Previous</a>{% endif %} {% if page_obj.has_next %}<a class="button neutral" href="?q={{ q|urlencode }}&status={{ status_filter|urlencode }}&plan={{ plan_filter|urlencode }}&page={{ page_obj.next_page_number }}">Next</a>{% endif %}</span>
+    </nav>{% else %}<div class="blank">No businesses match these filters.</div>{% endif %}
+  </section>
+</main>
+</body>
+</html>

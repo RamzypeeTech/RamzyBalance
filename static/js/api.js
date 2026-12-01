@@ -27,12 +27,15 @@ window.LedgerApp = window.LedgerApp || {};
       TOKEN_VERIFY: '/api/auth/token/verify/',
       LOGOUT: '/api/auth/logout/',
       CURRENT_USER: '/api/auth/me/',
+      USER_PROFILE: '/api/profile/',
       REGISTER: '/api/auth/register/',
       FORGOT_PASSWORD: '/api/auth/password-reset/',
       RESET_PASSWORD: '/api/auth/password-reset/confirm/',
       // Core Multi-Tenant Ledger Endpoints
       ORGANIZATIONS: '/api/organizations/',
       DASHBOARD: '/api/dashboard/',
+      EXPENSES: '/api/expenses/',
+      EXPENSE_VOID: (id) => `/api/expenses/${encodeURIComponent(id)}/void/`,
       CUSTOMERS: '/api/customers/',
       CUSTOMER_DETAIL: (id) => `/api/customers/${encodeURIComponent(id)}/`,
       CREDIT_SALES: '/api/credit-sales/',
@@ -41,6 +44,10 @@ window.LedgerApp = window.LedgerApp || {};
       TRANSACTION_ADJUSTMENT: '/api/transactions/adjustments/',
       INVOICES: '/api/invoices/',
       REPORTS: '/api/reports/',
+      PRO_ANALYTICS: '/api/pro/analytics/',
+      PRO_AUDIT: '/api/pro/audit/',
+      PRO_SUPPLIER_INVOICES: '/api/pro/suppliers/invoices/',
+      PRO_SUPPLIER_PAYMENT: (id) => `/api/pro/suppliers/invoices/${encodeURIComponent(id)}/payments/`,
       STAFF: '/api/staff/',
       NOTIFICATIONS: '/api/notifications/',
       SETTINGS: '/api/settings/',
@@ -65,7 +72,9 @@ window.LedgerApp = window.LedgerApp || {};
       INVENTORY_REMOVE_STOCK: (id) => `/api/inventory/products/${encodeURIComponent(id)}/remove-stock/`,
       INVENTORY_PRODUCT_HISTORY: (id) => `/api/inventory/products/${encodeURIComponent(id)}/history/`,
       INVENTORY_LOW_STOCK: '/api/inventory/low-stock/',
-      INVENTORY_OUT_OF_STOCK: '/api/inventory/out-of-stock/'
+      INVENTORY_OUT_OF_STOCK: '/api/inventory/out-of-stock/',
+      INVENTORY_LOCATIONS: '/api/pro/inventory/locations/',
+      INVENTORY_TRANSFERS: '/api/pro/inventory/transfers/'
     }
   };
 
@@ -78,7 +87,6 @@ window.LedgerApp = window.LedgerApp || {};
     JWT_REFRESH_TOKEN: 'ramzybalance_jwt_refresh_v1',
     AUTH_REMEMBER_ME: 'ramzybalance_auth_remember_v1',
     ONBOARDING_DRAFT: 'ramzybalance_onboarding_draft_v1',
-    DRF_BACKEND_URL: 'ramzybalance_drf_base_url_v1',
     PENDING_CHECKOUT_TXN: 'ramzybalance_pending_checkout_v1'
   };
 
@@ -87,6 +95,7 @@ window.LedgerApp = window.LedgerApp || {};
     localStorage.removeItem('ramzybalance_demo_tenants_v2');
     localStorage.removeItem('ledgerflow_active_org_id_v1');
     localStorage.removeItem('ledger_saas_tenants_v3');
+    localStorage.removeItem('ramzybalance_drf_base_url_v1');
   } catch (e) {}
 
   /* ------------------------------------------------------------------------
@@ -94,6 +103,7 @@ window.LedgerApp = window.LedgerApp || {};
      ------------------------------------------------------------------------ */
   let tenantsCache = null;
   let subscriptionPlansCache = null;
+  const inventoryLoadVersions = new Map();
 
   function loadTenantsState() {
     if (tenantsCache) return tenantsCache;
@@ -330,6 +340,24 @@ window.LedgerApp = window.LedgerApp || {};
       } catch (e) {}
     },
 
+    async loadUserProfile() {
+      const photo = await this.drfRequest(API_CONFIG.ENDPOINTS.USER_PROFILE);
+      const user = this.getActiveUser();
+      this.setActiveUser({ ...user, profilePhoto: photo.photo || '' });
+      window.dispatchEvent(new CustomEvent('ledger:user-profile-changed'));
+      return photo.photo || '';
+    },
+
+    async saveUserProfilePhoto(photo) {
+      const result = await this.drfRequest(API_CONFIG.ENDPOINTS.USER_PROFILE, {
+        method: 'PUT', body: JSON.stringify({ photo })
+      });
+      const user = this.getActiveUser();
+      this.setActiveUser({ ...user, profilePhoto: result.photo || '' });
+      window.dispatchEvent(new CustomEvent('ledger:user-profile-changed'));
+      return result.photo || '';
+    },
+
     getSession() {
       return this.getActiveUser();
     },
@@ -474,7 +502,9 @@ window.LedgerApp = window.LedgerApp || {};
           staffId: profile.staff_id ? String(profile.staff_id) : null,
           backendUser: true,
           orgName: profile.organization_name || '',
-          onboardingComplete: profile.onboarding_complete !== false
+          onboardingComplete: profile.onboarding_complete !== false,
+          isSuperuser: profile.is_superuser === true,
+          profilePhoto: profile.profile_photo || ''
         };
         if (sessionUser.orgId) {
           const state = loadTenantsState();
@@ -790,13 +820,43 @@ window.LedgerApp = window.LedgerApp || {};
     /**
      * GET /api/dashboard/ — Computed KPIs & Summary Metrics for Active Tenant
      */
-    getDashboardSummary(dateFilter = '30d', startDate = '', endDate = '') {
+    getDashboardSummary(dateFilter = '30d', startDate = '', endDate = '', month = '', dailyMonth = '') {
       const params = new URLSearchParams({ range: dateFilter });
+      if (month) params.set('month', month);
+      if (dailyMonth) params.set('daily_month', dailyMonth);
       if (dateFilter === 'custom') {
         params.set('start', startDate);
         params.set('end', endDate);
       }
       return this.drfRequest(`${API_CONFIG.ENDPOINTS.DASHBOARD}?${params.toString()}`);
+    },
+
+    getMonthlyExpenses(month = '') {
+      const query = month ? `?month=${encodeURIComponent(month)}` : '';
+      return this.drfRequest(`${API_CONFIG.ENDPOINTS.EXPENSES}${query}`);
+    },
+
+    async createExpense(payload) {
+      try {
+        return await this.drfRequest(API_CONFIG.ENDPOINTS.EXPENSES, { method: 'POST', body: JSON.stringify(payload) });
+      } catch (error) {
+        const session = this.getSession ? this.getSession() : null;
+        if (!session || !['Owner / Administrator', 'Platform Owner'].includes(session.role) || !/backdate/i.test(String(error.message || ''))) throw error;
+        const auditReason = window.prompt('Enter a reason of at least 6 characters to backdate this Pro expense:');
+        if (!auditReason) throw error;
+        return this.drfRequest(API_CONFIG.ENDPOINTS.EXPENSES, { method: 'POST', body: JSON.stringify({ ...payload, auditReason: auditReason.trim() }) });
+      }
+    },
+
+    async voidExpense(expenseId) {
+      const subscription = this.getCurrentSubscription ? this.getCurrentSubscription() : {};
+      const reason = subscription.plan_id === 'pro' && subscription.status === 'active'
+        ? window.prompt('Enter a reason of at least 6 characters for the expense void audit record:')
+        : '';
+      if (subscription.plan_id === 'pro' && subscription.status === 'active' && !reason) throw new Error('Expense void cancelled.');
+      return this.drfRequest(API_CONFIG.ENDPOINTS.EXPENSE_VOID(expenseId), {
+        method: 'POST', body: JSON.stringify({ confirm: true, reason: reason ? reason.trim() : '' })
+      });
     },
 
     /**
@@ -973,10 +1033,37 @@ window.LedgerApp = window.LedgerApp || {};
      * POST /api/credit-sales/ — Records Credit Sale, Generates Invoice & Immutable Ledger Debit Entry
      */
     async recordCreditSale(salePayload) {
-      const response = await this.drfRequest(API_CONFIG.ENDPOINTS.CREDIT_SALES, {
-        method: 'POST', body: JSON.stringify(salePayload)
-      });
+      let response;
+      let requestPayload = { ...salePayload };
+      const session = this.getSession ? this.getSession() : null;
+      const ownerSession = session && ['Owner / Administrator', 'Platform Owner'].includes(session.role);
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          response = await this.drfRequest(API_CONFIG.ENDPOINTS.CREDIT_SALES, {
+            method: 'POST', body: JSON.stringify(requestPayload)
+          });
+          break;
+        } catch (error) {
+          if (!ownerSession) throw error;
+          const message = String(error && error.message || '');
+          if (/backdate/i.test(message) && !requestPayload.auditReason) {
+            const reason = window.prompt('Pro backdate lock: enter the reason for this past-dated sale (at least 6 characters):');
+            if (!reason) throw error;
+            requestPayload.auditReason = reason.trim();
+          } else if (/owner.*PIN|override using/i.test(message) && !requestPayload.ownerOverridePin) {
+            const pin = window.prompt('This sale is blocked by the Pro credit policy. Enter the business owner override PIN to continue:');
+            if (!pin) throw error;
+            requestPayload.ownerOverridePin = pin;
+          } else {
+            throw error;
+          }
+        }
+      }
       const org = await this.loadBusinessDataFromBackend();
+      const inventory = await this.loadInventoryFromBackend();
+      window.dispatchEvent(new CustomEvent('ledger:inventory-changed', {
+        detail: { orgId: org.id, source: 'credit-sale', inventory }
+      }));
       const invoice = response.invoice;
       const transaction = org.transactions.find(item => String(item.reference) === String(invoice.id)) || response.transaction;
       const customer = org.customers.find(item => String(item.id) === String(invoice.customerId)) || response.customer;
@@ -1091,9 +1178,16 @@ window.LedgerApp = window.LedgerApp || {};
      * POST /api/payments/ — Records Full or Partial Payment, Updates Balances & Generates Receipt
      */
     async recordPayment(paymentPayload) {
-      const response = await this.drfRequest(API_CONFIG.ENDPOINTS.PAYMENTS, {
-        method: 'POST', body: JSON.stringify(paymentPayload)
-      });
+      let response;
+      try {
+        response = await this.drfRequest(API_CONFIG.ENDPOINTS.PAYMENTS, { method: 'POST', body: JSON.stringify(paymentPayload) });
+      } catch (error) {
+        const session = this.getSession ? this.getSession() : null;
+        if (!session || !['Owner / Administrator', 'Platform Owner'].includes(session.role) || !/backdate/i.test(String(error.message || ''))) throw error;
+        const auditReason = window.prompt('Enter a reason of at least 6 characters to backdate this Pro payment:');
+        if (!auditReason) throw error;
+        response = await this.drfRequest(API_CONFIG.ENDPOINTS.PAYMENTS, { method: 'POST', body: JSON.stringify({ ...paymentPayload, auditReason: auditReason.trim() }) });
+      }
       const org = await this.loadBusinessDataFromBackend();
       const payment = response.payment;
       const transaction = org.transactions.find(item => String(item.reference) === String(payment.receiptNo)) || response.transaction;
@@ -1315,6 +1409,7 @@ window.LedgerApp = window.LedgerApp || {};
       org.currency = data.currency || org.currency;
       org.taxId = data.taxId || '';
       org.logoData = data.logoData || '';
+      org.creditOverridePinConfigured = Boolean(data.creditOverridePinConfigured);
       org.settings = { ...org.settings, ...(data.settings || {}), defaultCreditTerms: data.defaultCreditTerms || 14 };
       org.shortCode = Utils.getInitials(org.name);
       saveTenantsState();
@@ -1373,6 +1468,7 @@ window.LedgerApp = window.LedgerApp || {};
       org.currency = saved.currency || org.currency;
       org.taxId = saved.taxId || '';
       org.logoData = saved.logoData || '';
+      org.creditOverridePinConfigured = Boolean(saved.creditOverridePinConfigured);
       org.settings = { ...org.settings, ...(saved.settings || {}), defaultCreditTerms: saved.defaultCreditTerms || 14 };
       org.shortCode = Utils.getInitials(org.name);
 
@@ -1530,7 +1626,7 @@ window.LedgerApp = window.LedgerApp || {};
         usage,
         plan_details: activePlanObj,
         can_manage: this.canManageSubscription(),
-        is_pro_features_enabled: (sub.plan_id === 'pro' || sub.plan_id === 'trial') && sub.status !== 'expired' && sub.status !== 'cancelled'
+        is_pro_features_enabled: sub.plan_id === 'pro' && sub.status === 'active'
       };
     },
 
@@ -1645,10 +1741,25 @@ window.LedgerApp = window.LedgerApp || {};
       return { ...item, id: String(item.id), quantity: Number(item.quantity), low_stock_threshold: Number(item.low_stock_threshold), selling_price: Number(item.selling_price), cost_price: Number(item.cost_price), is_archived: Boolean(item.is_archived), history: item.history || [] };
     },
 
+    // Shared stock status helper used by inventory forms and page previews.
+    computeProductStockStatus(quantity, lowStockThreshold) {
+      return computeProductStockStatus(quantity, lowStockThreshold);
+    },
+
     async loadInventoryFromBackend() {
-      const data = await this.drfRequest(API_CONFIG.ENDPOINTS.INVENTORY_PRODUCTS);
+      // Inventory is live business data: always fetch the current server copy
+      // instead of allowing a stale browser cache to make new goods disappear.
       const org = this.getActiveOrg();
-      org.inventory = (Array.isArray(data) ? data : (data.results || [])).map(item => this.normalizeInventoryProduct(item));
+      const orgId = String(org.id);
+      const version = (inventoryLoadVersions.get(orgId) || 0) + 1;
+      inventoryLoadVersions.set(orgId, version);
+      const data = await this.drfRequest(API_CONFIG.ENDPOINTS.INVENTORY_PRODUCTS, { cache: 'no-store' });
+      const rows = Array.isArray(data) ? data : (data && Array.isArray(data.results) ? data.results : null);
+      if (!rows) throw new Error('The inventory service returned an invalid response. Reload the page and try again.');
+      // Multiple refreshes can overlap (page load, stock-change event, and a
+      // just-saved item). Never let an older response overwrite newer stock.
+      if (inventoryLoadVersions.get(orgId) !== version) return org.inventory || [];
+      org.inventory = rows.map(item => this.normalizeInventoryProduct(item));
       saveTenantsState();
       return org.inventory;
     },
@@ -1715,7 +1826,12 @@ window.LedgerApp = window.LedgerApp || {};
     getInventorySummary() {
       const products = this.getInventoryProducts();
       const totalGoods = products.length;
-      const totalStockQuantity = products.reduce((sum, p) => sum + (Number(p.quantity) || 0), 0);
+      const stockByUnit = products.reduce((totals, product) => {
+        const unit = String(product.unit || 'Units').trim() || 'Units';
+        totals[unit] = Utils.safeAdd(totals[unit] || 0, Number(product.quantity) || 0);
+        return totals;
+      }, {});
+      const totalStockQuantity = Object.values(stockByUnit).reduce((sum, quantity) => sum + quantity, 0);
       const lowStockCount = products.filter(p => p.status === 'low_stock').length;
       const outOfStockCount = products.filter(p => p.status === 'out_of_stock').length;
       const inStockCount = products.filter(p => p.status === 'in_stock').length;
@@ -1727,6 +1843,7 @@ window.LedgerApp = window.LedgerApp || {};
       return {
         totalGoods,
         totalStockQuantity,
+        stockByUnit,
         lowStockCount,
         outOfStockCount,
         inStockCount,
@@ -1739,83 +1856,46 @@ window.LedgerApp = window.LedgerApp || {};
      * Add a new good/product to the active organization's inventory
      */
     async createInventoryProduct(payload) {
-      const response = await this.drfRequest(API_CONFIG.ENDPOINTS.INVENTORY_PRODUCTS, { method: 'POST', body: JSON.stringify(payload) });
       const org = this.getActiveOrg();
+      const organizationId = String(org.id);
+      const response = await this.drfRequest(API_CONFIG.ENDPOINTS.INVENTORY_PRODUCTS, {
+        method: 'POST',
+        headers: { 'X-Organization-ID': organizationId },
+        body: JSON.stringify(payload)
+      });
       ensureOrgInventory(org);
+      if (!response || response.id == null || !response.name) {
+        throw new Error('The server did not confirm that this good was saved. Please try again.');
+      }
       const created = this.normalizeInventoryProduct(response);
-      org.inventory.unshift(created);
+      // Put the confirmed POST response on screen immediately, then reconcile
+      // against a fresh server read. Invalidate inventory reads that began
+      // before this save so a slow, stale GET cannot erase the newly added item.
+      org.inventory = [created, ...(org.inventory || []).filter(item => String(item.id) !== String(created.id))];
+      const loadVersion = (inventoryLoadVersions.get(organizationId) || 0) + 1;
+      inventoryLoadVersions.set(organizationId, loadVersion);
       saveTenantsState();
+      try {
+        const data = await this.drfRequest(API_CONFIG.ENDPOINTS.INVENTORY_PRODUCTS, {
+          cache: 'no-store',
+          headers: { 'X-Organization-ID': organizationId }
+        });
+        const rows = Array.isArray(data) ? data : (data && Array.isArray(data.results) ? data.results : null);
+        if (rows && inventoryLoadVersions.get(organizationId) === loadVersion) {
+          const canonicalRows = rows.map(item => this.normalizeInventoryProduct(item));
+          // The creation response is authoritative for this request. Retain it
+          // if a proxy/cache briefly returns a list that has not caught up yet.
+          if (!canonicalRows.some(item => String(item.id) === String(created.id))) canonicalRows.unshift(created);
+          org.inventory = canonicalRows;
+          saveTenantsState();
+        }
+      } catch (refreshError) {
+        // The POST has already succeeded. Keep the created row visible and let
+        // the regular page refresh retry instead of inviting a duplicate save.
+        console.warn('Inventory saved; fresh list refresh will retry:', refreshError);
+      }
       window.dispatchEvent(new CustomEvent('ledger:inventory-changed', { detail: { orgId: org.id, product: created } }));
       return created;
-      /* legacy local-only implementation retained below for migration reference */
-      {
-      const org = this.getActiveOrg();
-      ensureOrgInventory(org);
-
-      const name = String(payload.name || '').trim();
-      const sku = String(payload.sku || '').trim().toUpperCase() || Utils.generateRef('SKU');
-      if (!name) {
-        throw new Error('Product / Goods Name is required.');
-      }
-
-      const duplicateSku = org.inventory.find(
-        p => !p.is_archived && String(p.sku || '').toUpperCase() === sku
-      );
-      if (duplicateSku) {
-        throw new Error(`A product with SKU "${sku}" already exists (${duplicateSku.name}).`);
-      }
-
-      const initialQty = Math.max(0, Math.floor(Number(payload.quantity) || 0));
-      const threshold = Math.max(0, Math.floor(Number(payload.low_stock_threshold) || 0));
-      const sellingPrice = Math.max(0, Number(payload.selling_price) || 0);
-      const costPrice = Math.max(0, Number(payload.cost_price) || 0);
-      const unit = String(payload.unit || 'Bags').trim() || 'Units';
-      const today = Utils.getTodayISO();
-      const nowStamp = `${today} ${new Date().toTimeString().slice(0, 5)}`;
-      const activeUser = this.getActiveUser();
-
-      const newProduct = {
-        id: payload.id || Utils.generateRef('PRD'),
-        organization_id: org.id,
-        name,
-        sku,
-        category: String(payload.category || 'General Goods').trim(),
-        description: String(payload.description || '').trim(),
-        selling_price: sellingPrice,
-        cost_price: costPrice,
-        quantity: initialQty,
-        unit,
-        low_stock_threshold: threshold,
-        supplier: String(payload.supplier || '').trim(),
-        status: computeProductStockStatus(initialQty, threshold),
-        is_archived: false,
-        date_added: today,
-        last_updated: nowStamp,
-        history: [
-          {
-            id: Utils.generateRef('MOV'),
-            type: 'initial',
-            change: initialQty,
-            previous_qty: 0,
-            new_qty: initialQty,
-            note: 'Initial stock on product creation',
-            date: nowStamp,
-            actor: activeUser ? activeUser.name : org.ownerName
-          }
-        ]
-      };
-
-      org.inventory.unshift(newProduct);
-      saveTenantsState();
-
-      this.drfRequest(API_CONFIG.ENDPOINTS.INVENTORY_PRODUCTS, {
-        method: 'POST',
-        body: JSON.stringify(newProduct)
-      }).catch(() => {});
-
-      window.dispatchEvent(new CustomEvent('ledger:inventory-changed', { detail: { orgId: org.id, product: newProduct } }));
-      return newProduct;
-      }
     },
 
     /**
@@ -1823,8 +1903,8 @@ window.LedgerApp = window.LedgerApp || {};
      * Update product metadata & threshold (quantity is managed via Add/Remove Stock)
      */
     async updateInventoryProduct(productId, payload) {
-      const response = await this.drfRequest(API_CONFIG.ENDPOINTS.INVENTORY_PRODUCT_DETAIL(productId), { method: 'PATCH', body: JSON.stringify(payload) });
       const org = this.getActiveOrg();
+      const response = await this.drfRequest(API_CONFIG.ENDPOINTS.INVENTORY_PRODUCT_DETAIL(productId), { method: 'PATCH', body: JSON.stringify(payload) });
       const updated = this.normalizeInventoryProduct(response);
       org.inventory = (org.inventory || []).map(item => String(item.id) === String(productId) ? { ...item, ...updated } : item);
       saveTenantsState();
@@ -1883,9 +1963,11 @@ window.LedgerApp = window.LedgerApp || {};
      * POST /api/inventory/products/{id}/add-stock/
      * Current Quantity + Added Quantity = New Quantity
      */
-    async addProductStock(productId, quantityToAdd, note = '') {
-      const response = await this.drfRequest(API_CONFIG.ENDPOINTS.INVENTORY_ADD_STOCK(productId), { method: 'POST', body: JSON.stringify({ quantity: quantityToAdd, note }) });
+    async addProductStock(productId, quantityToAdd, note = '', locationId = null) {
       const org = this.getActiveOrg();
+      const body = { quantity: quantityToAdd, note };
+      if (locationId) body.location_id = Number(locationId);
+      const response = await this.drfRequest(API_CONFIG.ENDPOINTS.INVENTORY_ADD_STOCK(productId), { method: 'POST', body: JSON.stringify(body) });
       const updated = this.normalizeInventoryProduct(response);
       org.inventory = (org.inventory || []).map(item => String(item.id) === String(productId) ? { ...item, ...updated } : item);
       saveTenantsState();
@@ -1943,9 +2025,11 @@ window.LedgerApp = window.LedgerApp || {};
      * POST /api/inventory/products/{id}/remove-stock/
      * Current Quantity - Removed Quantity = New Quantity (Never allows negative stock)
      */
-    async removeProductStock(productId, quantityToRemove, note = '') {
-      const response = await this.drfRequest(API_CONFIG.ENDPOINTS.INVENTORY_REMOVE_STOCK(productId), { method: 'POST', body: JSON.stringify({ quantity: quantityToRemove, note }) });
+    async removeProductStock(productId, quantityToRemove, note = '', locationId = null) {
       const org = this.getActiveOrg();
+      const body = { quantity: quantityToRemove, note };
+      if (locationId) body.location_id = Number(locationId);
+      const response = await this.drfRequest(API_CONFIG.ENDPOINTS.INVENTORY_REMOVE_STOCK(productId), { method: 'POST', body: JSON.stringify(body) });
       const updated = this.normalizeInventoryProduct(response);
       org.inventory = (org.inventory || []).map(item => String(item.id) === String(productId) ? { ...item, ...updated } : item);
       saveTenantsState();
@@ -2039,8 +2123,8 @@ window.LedgerApp = window.LedgerApp || {};
      * while removing the product from the active inventory list.
      */
     async deleteInventoryProduct(productId) {
-      const response = await this.drfRequest(API_CONFIG.ENDPOINTS.INVENTORY_PRODUCT_DETAIL(productId), { method: 'DELETE' });
       const org = this.getActiveOrg();
+      const response = await this.drfRequest(API_CONFIG.ENDPOINTS.INVENTORY_PRODUCT_DETAIL(productId), { method: 'DELETE' });
       org.inventory = (org.inventory || []).filter(item => String(item.id) !== String(productId));
       saveTenantsState();
       window.dispatchEvent(new CustomEvent('ledger:inventory-changed', { detail: { orgId: org.id, deletedId: productId } }));
@@ -2157,7 +2241,9 @@ window.LedgerApp = window.LedgerApp || {};
      * automatic 401 SimpleJWT refresh retry, and structured serializer error parsing.
      */
     async drfRequest(endpoint, options = {}) {
-      const baseUrl = localStorage.getItem(STORAGE_KEYS.DRF_BACKEND_URL) || API_CONFIG.BASE_URL;
+      // Workspace pages and their API share this Django origin. Ignoring any
+      // stale browser override prevents writes from going to a different DB.
+      const baseUrl = API_CONFIG.BASE_URL;
       const token = this.getAccessToken();
       const csrfToken = this.getCsrfToken();
       const orgId = this.getActiveOrgId();
@@ -2177,6 +2263,7 @@ window.LedgerApp = window.LedgerApp || {};
       try {
         let response = await fetch(`${baseUrl.replace(/\/$/, '')}${endpoint}`, {
           ...options,
+          credentials: 'same-origin',
           headers: buildHeaders(token),
           signal: controller.signal
         });
@@ -2188,6 +2275,7 @@ window.LedgerApp = window.LedgerApp || {};
             if (refreshedAccess) {
               response = await fetch(`${baseUrl.replace(/\/$/, '')}${endpoint}`, {
                 ...options,
+                credentials: 'same-origin',
                 headers: buildHeaders(refreshedAccess),
                 signal: controller.signal
               });
@@ -2198,7 +2286,35 @@ window.LedgerApp = window.LedgerApp || {};
         }
 
         clearTimeout(timer);
-        const data = await response.json().catch(() => ({}));
+        const contentType = response.headers.get('content-type') || '';
+        if (response.redirected || /\/login(?:\.html)?(?:[?#]|$)/i.test(response.url || '')) {
+          const authError = new Error('Your sign-in session has expired. Sign in again, then retry this inventory change.');
+          authError.status = 401;
+          throw authError;
+        }
+
+        let data;
+        if (contentType.toLowerCase().includes('application/json')) {
+          data = await response.json().catch(() => null);
+        } else {
+          const bodyText = await response.text().catch(() => '');
+          if (response.ok) {
+            const responseError = new Error('The server returned a page instead of inventory data. Reload the page and sign in again if asked.');
+            responseError.status = 502;
+            throw responseError;
+          }
+          const detail = response.status === 403
+            ? 'This request was blocked. Reload the page and sign in again if asked.'
+            : response.status >= 500
+              ? 'The server could not complete this request. Please retry in a moment.'
+              : `The request could not be completed (HTTP ${response.status}).`;
+          data = { detail, responseBody: bodyText.slice(0, 500) };
+        }
+        if (data == null) {
+          const responseError = new Error('The server returned an unreadable response. Please retry.');
+          responseError.status = response.status || 502;
+          throw responseError;
+        }
 
         if (!response.ok) {
           let message = data.detail || data.message || '';

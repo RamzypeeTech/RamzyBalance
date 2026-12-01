@@ -1,8 +1,17 @@
 from django.urls import path
 
 from . import views
+from . import owner_control
 
 urlpatterns = [
+    path("site/", views.public_site, {"page": "home"}, name="public-home"),
+    path("site/<str:page>/", views.public_site, name="public-page"),
+    path("admin/", owner_control.owner_control_panel, name="admin-dashboard"),
+    path("owner-control/", owner_control.owner_control_panel, name="owner-control"),
+    path("owner-control/payments/<int:record_id>/approve/", owner_control.approve_payment, name="owner-approve-payment"),
+    path("owner-control/payments/<int:record_id>/reject/", owner_control.reject_payment, name="owner-reject-payment"),
+    path("owner-control/businesses/<int:organization_id>/status/", owner_control.toggle_business_status, name="owner-toggle-business"),
+    path("owner-control/businesses/<int:organization_id>/extend/", owner_control.extend_subscription, name="owner-extend-subscription"),
     path("", views.index, name="index"),
     path("index.html", views.index, name="index-file"),
     path("login.html", views.login, name="login"),
@@ -14,8 +23,11 @@ urlpatterns = [
     path("api/auth/logout/", views.logout_api, name="api-logout"),
     path("api/auth/password-reset/", views.password_reset_request_api, name="api-password-reset"),
     path("api/auth/password-reset/confirm/", views.password_reset_confirm_api, name="api-password-reset-confirm"),
+    path("api/profile/", views.user_profile_api, name="api-user-profile"),
     path("api/organizations/", views.organizations_api, name="api-organizations"),
     path("api/dashboard/", views.dashboard_api, name="api-dashboard"),
+    path("api/expenses/", views.expenses_api, name="api-expenses"),
+    path("api/expenses/<int:expense_id>/void/", views.expense_void_api, name="api-expense-void"),
     path("api/customers/", views.customers_api, name="api-customers"),
     path("api/customers/<int:customer_id>/", views.customer_detail_api, name="api-customer-detail"),
     path("api/credit-sales/", views.credit_sales_api, name="api-credit-sales"),
@@ -33,8 +45,15 @@ urlpatterns = [
     path("api/subscriptions/verify/<str:reference>/", views.subscription_verify_api, name="api-subscription-verify"),
     path("api/subscriptions/cancel/", views.subscription_cancel_api, name="api-subscription-cancel"),
     path("api/subscriptions/payment-method/", views.subscription_payment_method_api, name="api-subscription-payment-method"),
+    path("api/paystack/webhook/", views.paystack_webhook, name="api-paystack-webhook"),
     path("api/transactions/", views.transactions_api, name="api-transactions"),
     path("api/transactions/adjustments/", views.transaction_adjustment_api, name="api-transaction-adjustment"),
+    path("api/pro/suppliers/invoices/", views.supplier_invoices_api, name="api-pro-supplier-invoices"),
+    path("api/pro/suppliers/invoices/<int:invoice_id>/payments/", views.supplier_invoice_payment_api, name="api-pro-supplier-invoice-payment"),
+    path("api/pro/analytics/", views.pro_analytics_api, name="api-pro-analytics"),
+    path("api/pro/audit/", views.pro_audit_api, name="api-pro-audit"),
+    path("api/pro/inventory/locations/", views.inventory_locations_api, name="api-pro-inventory-locations"),
+    path("api/pro/inventory/transfers/", views.inventory_transfers_api, name="api-pro-inventory-transfers"),
     path("api/inventory/products/", views.inventory_products_api, name="api-inventory-products"),
     path("api/inventory/low-stock/", views.inventory_stock_alerts_api, {"status": "low-stock"}, name="api-inventory-low-stock"),
     path("api/inventory/out-of-stock/", views.inventory_stock_alerts_api, {"status": "out-of-stock"}, name="api-inventory-out-of-stock"),

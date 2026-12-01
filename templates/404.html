@@ -1,0 +1,13 @@
+{% extends 'public/base.html' %}
+{% block title %}Page not found — RamzyBalance{% endblock %}
+{% block content %}
+<section class="page-hero centered" role="status">
+  <span class="eyebrow">ERROR 404</span>
+  <h1>We couldn’t find that page.</h1>
+  <p>The link may be out of date, or the page may have moved.</p>
+  <div class="hero-actions" style="justify-content:center">
+    <a class="button" href="{% url 'index' %}">Go to RamzyBalance</a>
+    <a class="button secondary" href="{% url 'public-page' page='contact' %}">Contact support</a>
+  </div>
+</section>
+{% endblock %}

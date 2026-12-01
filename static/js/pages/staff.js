@@ -108,6 +108,14 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
       const managers = staff.filter(s => s.role === 'Sales Manager').length;
       const cashiers = staff.filter(s => s.role === 'Cashier / Sales Representative').length;
       const activeCount = staff.filter(s => s.status === 'Active').length;
+      const subscription = App.API.getCurrentSubscription ? App.API.getCurrentSubscription() : {};
+      const addBtn = document.getElementById('open-add-staff-btn');
+      const staffLimitReached = subscription.plan_id === 'basic' && activeCount >= 3;
+      const staffPlanBlocked = subscription.plan_id === 'trial' || subscription.status !== 'active';
+      if (addBtn) {
+        addBtn.disabled = staffLimitReached || staffPlanBlocked;
+        addBtn.title = staffPlanBlocked ? 'An active paid plan is required to add staff.' : staffLimitReached ? 'Basic includes up to 3 active staff accounts.' : '';
+      }
 
       container.innerHTML = `
         <div class="kpi-card">
@@ -151,7 +159,7 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
             </div>
             <div class="kpi-icon-box kpi-icon-success"><i data-lucide="activity"></i></div>
           </div>
-          <div class="kpi-footer"><span>Authorized workspace users</span></div>
+          <div class="kpi-footer"><span>${subscription.plan_id === 'basic' ? `${activeCount} / 3 Basic staff seats used` : subscription.plan_id === 'trial' ? 'Staff seats unlock on Basic' : 'Authorized workspace users'}</span></div>
         </div>
       `;
     },

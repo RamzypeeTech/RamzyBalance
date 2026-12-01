@@ -3,7 +3,6 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 
 from django.core.management.base import BaseCommand
-from django.db.models import F
 from django.utils import timezone
 
 from ledgerbook.models import Customer, InvoiceReminder, Organization
@@ -13,22 +12,24 @@ from ledgerbook.views import (
     _invoice_summaries,
     _send_customer_invoice_reminder,
     _send_customer_payment_thank_you,
+    _subscription_for,
 )
 
 
 class Command(BaseCommand):
-    help = "Send weekly due customer payment reminders and invoice payment thank-you emails."
+    help = "Send Pro plan customer reminders 3 days before due, on due date, then every 7 days overdue."
 
     def handle(self, *args, **options):
         now = timezone.now()
         first_reminder_due = 0
         followups_sent = 0
         thank_yous_sent = 0
-        skipped_no_email = 0
+        skipped_no_contact = 0
         skipped_preference = 0
         failed = 0
 
         for organization in Organization.objects.filter(onboarding_complete=True).iterator():
+            subscription = _subscription_for(organization)
             invoices = _invoice_summaries(organization)
             invoices_by_id = {str(row["id"]): row for row in invoices}
             settings_data = {**DEFAULT_ORG_SETTINGS, **(organization.app_settings or {})}
@@ -48,12 +49,14 @@ class Command(BaseCommand):
                     continue
                 owing = Decimal(str(invoice["remainingBalance"])) > 0
                 owing_since = datetime.fromisoformat(invoice["owingSince"])
+                due_date = datetime.fromisoformat(invoice["dueDate"]).date()
+                first_send_at = timezone.make_aware(datetime.combine(due_date - timedelta(days=3), datetime.min.time()))
                 reminder = InvoiceReminder.objects.create(
                     organization=organization,
                     customer=customer,
                     invoice_id=invoice_id,
                     owing_since=owing_since,
-                    next_reminder_at=owing_since + timedelta(days=7),
+                    next_reminder_at=first_send_at,
                     is_active=owing,
                     completed_at=None if owing else now,
                     thank_you_sent_at=None if owing else now,
@@ -74,8 +77,22 @@ class Command(BaseCommand):
                     reminder.is_active = True
                     reminder.completed_at = None
                     reminder.owing_since = now
-                    reminder.next_reminder_at = now + timedelta(days=7)
+                    due_date = datetime.fromisoformat(invoice["dueDate"]).date()
+                    reminder.next_reminder_at = timezone.make_aware(datetime.combine(due_date - timedelta(days=3), datetime.min.time()))
                     reminder.save(update_fields=["is_active", "completed_at", "owing_since", "next_reminder_at", "updated_at"])
+                elif owing and reminder.is_active:
+                    # Normalize reminders created by older weekly-from-sale logic.
+                    due_date = datetime.fromisoformat(invoice["dueDate"]).date()
+                    if reminder.last_reminder_at is None:
+                        scheduled_date = due_date - timedelta(days=3)
+                    elif timezone.localtime(reminder.last_reminder_at).date() < due_date:
+                        scheduled_date = due_date
+                    else:
+                        scheduled_date = timezone.localtime(reminder.last_reminder_at).date() + timedelta(days=7)
+                    scheduled_at = timezone.make_aware(datetime.combine(scheduled_date, datetime.min.time()))
+                    if reminder.next_reminder_at != scheduled_at:
+                        reminder.next_reminder_at = scheduled_at
+                        reminder.save(update_fields=["next_reminder_at", "updated_at"])
                 elif not owing and reminder.is_active:
                     reminder.is_active = False
                     reminder.completed_at = reminder.completed_at or now
@@ -104,7 +121,15 @@ class Command(BaseCommand):
                 else:
                     failed += 1
 
-            if not settings_data.get("emailNotifications", True):
+            # Keep retrying missed completed-payment thank-yous for all plans. Only
+            # recurring debt reminders are restricted to currently active Pro.
+            if subscription.plan_id != "pro" or subscription.status != "active":
+                continue
+
+            email_enabled = settings_data.get("emailNotifications", True)
+            sms_enabled = settings_data.get("smsPaymentAlerts", True)
+            whatsapp_enabled = settings_data.get("whatsappPaymentAlerts", True)
+            if not email_enabled and not sms_enabled and not whatsapp_enabled:
                 skipped_preference += InvoiceReminder.objects.filter(
                     organization=organization, is_active=True, next_reminder_at__lte=now
                 ).count()
@@ -123,15 +148,17 @@ class Command(BaseCommand):
                 customer = due_reminders[0].customer
                 if not customer.is_active:
                     continue
-                if not customer.email:
-                    skipped_no_email += 1
+                if not ((email_enabled and customer.email) or (sms_enabled and customer.phone) or (whatsapp_enabled and customer.phone)):
+                    skipped_no_contact += 1
                     continue
 
                 # One consolidated email per customer per cycle, including all current
                 # outstanding invoices, so multiple invoices do not cause email bursts.
+                due_invoice_ids = {row.invoice_id for row in due_reminders}
                 outstanding = [
                     row for row in invoices
                     if str(row["customerId"]) == str(customer_id)
+                    and str(row["id"]) in due_invoice_ids
                     and Decimal(str(row["remainingBalance"])) > 0
                 ]
                 if not outstanding:
@@ -140,21 +167,24 @@ class Command(BaseCommand):
                     first_reminder_due += sum(1 for row in due_reminders if row.reminder_count == 0)
                     followups_sent += sum(1 for row in due_reminders if row.reminder_count > 0)
                     outstanding_ids = [str(row["id"]) for row in outstanding]
-                    InvoiceReminder.objects.filter(
+                    for reminder in InvoiceReminder.objects.filter(
                         organization=organization,
                         customer_id=customer_id,
                         invoice_id__in=outstanding_ids,
                         is_active=True,
-                    ).update(
-                        last_reminder_at=now,
-                        next_reminder_at=now + timedelta(days=7),
-                        reminder_count=F("reminder_count") + 1,
-                    )
+                    ):
+                        invoice = invoices_by_id.get(reminder.invoice_id)
+                        due_date = datetime.fromisoformat(invoice["dueDate"]).date()
+                        next_send_date = due_date if now.date() < due_date else now.date() + timedelta(days=7)
+                        reminder.last_reminder_at = now
+                        reminder.next_reminder_at = timezone.make_aware(datetime.combine(next_send_date, datetime.min.time()))
+                        reminder.reminder_count += 1
+                        reminder.save(update_fields=["last_reminder_at", "next_reminder_at", "reminder_count", "updated_at"])
                 else:
                     failed += 1
 
         self.stdout.write(self.style.SUCCESS(
             f"Reminder run complete: {first_reminder_due} first reminders, "
             f"{followups_sent} follow-up invoice reminders, {thank_yous_sent} thank-you emails, "
-            f"{skipped_no_email} customers without email, {skipped_preference} preference skips, {failed} delivery failures."
+            f"{skipped_no_contact} customers without an enabled contact channel, {skipped_preference} preference skips, {failed} delivery failures."
         ))

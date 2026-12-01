@@ -5,10 +5,10 @@ The app is configured for Gmail SMTP (`smtp.gmail.com`, port `587`, TLS). Until 
 Set these environment variables in the same PowerShell window before starting Django:
 
 ```powershell
-$env:EMAIL_HOST_USER = 'your-gmail-address@gmail.com'
-$env:EMAIL_HOST_PASSWORD = 'your-16-character-google-app-password'
-$env:DEFAULT_FROM_EMAIL = 'RamzyBalance <your-gmail-address@gmail.com>'
-$env:PUBLIC_APP_URL = 'https://your-public-site.example'
+$env:EMAIL_HOST_USER = 'ramzypeewebsolutions@gmail.com'
+$env:EMAIL_HOST_PASSWORD = 'your-new-16-character-google-app-password'
+$env:DEFAULT_FROM_EMAIL = 'RamzyBalance <ramzypeewebsolutions@gmail.com>'
+$env:PUBLIC_APP_URL = 'http://127.0.0.1:8000/'
 ..\venv\Scripts\python.exe manage.py runserver
 ```
 

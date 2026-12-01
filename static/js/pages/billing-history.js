@@ -73,8 +73,9 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
       const allRecords = App.API.getBillingHistory('ALL');
       const sub = App.API.getCurrentSubscription();
 
-      const successfulRecords = allRecords.filter((r) => r.status === 'Successful');
-      const failedRecords = allRecords.filter((r) => r.status === 'Failed');
+      const isStatus = (record, status) => String(record.status || '').trim().toLowerCase() === status.toLowerCase();
+      const successfulRecords = allRecords.filter((r) => isStatus(r, 'Successful'));
+      const failedRecords = allRecords.filter((r) => isStatus(r, 'Failed'));
       const totalPaidNaira = successfulRecords.reduce((acc, r) => acc + Number(r.amount || 0), 0);
 
       kpiContainer.innerHTML = `

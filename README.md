@@ -55,3 +55,39 @@ Phase 2	Customer & Credit Engine	Buyer onboarding, credit limit rules, and balan
 Phase 3	Payment & Reconciliation Workflow	Part-payment processing, automated receipt logging, and ledger balance updates.
 Phase 4	Dashboard & Reporting	Cash flow summaries, aging debt analytics, and role-based access control testing.
 
+# Paystack monthly subscriptions
+
+Create two monthly NGN plans in the Paystack dashboard: Basic at ₦7,000 and Pro at ₦15,000. Put the Secret Key and each returned plan code in the server environment as `PAYSTACK_SECRET_KEY`, `PAYSTACK_BASIC_PLAN_CODE`, and `PAYSTACK_PRO_PLAN_CODE`. Never put the secret key in JavaScript or commit it. Set `PUBLIC_APP_URL` to the public HTTPS site URL for production.
+
+Set the Paystack webhook URL to `https://YOUR_DOMAIN/api/paystack/webhook/`. Payment access is granted only after the server verifies the Paystack transaction reference, amount, currency, organization, and billing record. The checkout uses Paystack's recurring plan flow; customers can stop renewal from Subscription & Billing, which disables future debits and retains access through the paid expiry date. Configure and test the webhook and plan codes in Paystack test mode before using live keys.
+
+## Production hosting checklist
+
+Before serving real businesses, set `DJANGO_DEBUG=False`, a new private `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS` to the exact public hostnames, and `DJANGO_CSRF_TRUSTED_ORIGINS` to their HTTPS origins (for example, `https://ledger.example.com`). Set `PUBLIC_APP_URL` to the canonical HTTPS URL. TLS must be enabled at the host; secure redirects, cookies, and HSTS are enabled by default when debug mode is off. Set `DJANGO_SECURE_SSL_REDIRECT=false` only when the application is behind a trusted HTTPS proxy that terminates TLS and the host correctly forwards secure-request information.
+
+Run `python manage.py check --deploy`, apply migrations, and run `python manage.py collectstatic` as part of release. The default database is SQLite for local development; configure a managed production database before hosting multiple businesses or handling live financial records. Back up the production database and uploaded media, and verify restore procedures before launch. Branded 404 and 500 pages are served when `DJANGO_DEBUG=False`; detailed error traces remain hidden from visitors.
+# Weekly customer payment reminders by email or SMS
+
+The `send_customer_payment_reminders` management command sends one consolidated reminder per owing customer when due, then schedules the next attempt seven days later. It includes the outstanding total and due/overdue timing. Customers with email receive email first; a phone SMS is used when email is missing or cannot be delivered. Thank-you messages after full payment use the same contact fallback.
+
+Email uses the configured Django email backend. SMS uses Termii: set `TERMII_API_KEY`, the account-specific `TERMII_BASE_URL`, and an approved `TERMII_SENDER_ID` in the private `.env`. The default `TERMII_SMS_CHANNEL=dnd` is for transactional reminders; Termii must enable DND delivery for the account. Termii's messaging API requires an international phone number and an approved sender ID. [Termii Messaging API](https://developers.termii.com/messaging-api)
+
+## Pro plan automation and controls
+
+The Pro reminder command is intended to run daily. It sends the first reminder three days before an invoice due date, another on the due date, and then every seven days while a balance remains. It sends through enabled and configured email, Termii SMS, and WhatsApp channels. On Windows, create a daily Task Scheduler action that runs `python manage.py send_customer_payment_reminders` from the project directory using the project's virtual-environment Python executable. On Linux, schedule the same command with cron or the host scheduler. Reminder delivery will not occur until that schedule is installed.
+
+WhatsApp automation requires a Meta WhatsApp Business Cloud API access token and phone number ID, plus two approved message templates. Set `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_API_VERSION`, `WHATSAPP_REMINDER_TEMPLATE_NAME`, and `WHATSAPP_THANK_YOU_TEMPLATE_NAME` in the server environment. Both templates must have three body placeholders in this order: customer name, business name, and the complete reminder/thank-you text. Message templates must be approved by Meta before out-of-session messages can be sent.
+
+Pro-only schema changes are in migrations `0016` and `0017`; apply them with `python manage.py migrate`. Sales matched to an inventory product snapshot that product's cost at sale time. Unmatched free-text sale lines are flagged as unknown cost in profit coverage, so Net Profit is incomplete until those items are linked to inventory costs. The credit override PIN is stored as a password hash and is never returned to the browser.
+
+On Windows, register the daily check with Task Scheduler from PowerShell in the project folder:
+
+```powershell
+.\scripts\register_customer_reminder_task.ps1
+```
+
+The task sends only rows whose next reminder time has arrived; it does not message customers daily. To run one check manually, use `..\venv\Scripts\python.exe manage.py send_customer_payment_reminders`. SMS delivery requires funded Termii account credits. Without Termii credentials, phone-only reminders are logged as failed and retried on the next run.
+## Database credentials
+
+The database password is read from the private `DB_PASSWORD` environment variable or the local `.env` file. Keep database credentials out of source files. Set `DB_PASSWORD` in your hosting environment before deploying and in local `.env` before running the server. Rotate any database password that was previously stored in a source file or shared.
+
