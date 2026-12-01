@@ -34,11 +34,11 @@ if _local_env_file.is_file():
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: set DJANGO_SECRET_KEY to a unique secret in production.
-DEBUG = os.environ.get("DJANGO_DEBUG", "True").strip().lower() in {"1", "true", "yes", "on"}
+DEBUG = os.environ.get("DEBUG", os.environ.get("DJANGO_DEBUG", "False")).strip().lower() in {"1", "true", "yes", "on"}
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
 if not SECRET_KEY:
     if not DEBUG:
-        raise RuntimeError("Set DJANGO_SECRET_KEY when DJANGO_DEBUG is disabled.")
+        raise RuntimeError("Set DJANGO_SECRET_KEY when DEBUG is disabled.")
     SECRET_KEY = "django-insecure-local-development-key-only"
 
 # Set DJANGO_ALLOWED_HOSTS to a comma-separated list for deployment.
