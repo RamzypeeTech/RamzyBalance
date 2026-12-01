@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 
 import os
 from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -162,19 +163,53 @@ WSGI_APPLICATION = 'book_keeping.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.environ.get('PGDATABASE', 'railway'),
-        'USER': os.environ.get('PGUSER', 'postgres'),
-        'PASSWORD': os.environ.get('DB_PASSWORD') or os.environ.get('PGPASSWORD', ''),
-        'HOST': os.environ.get('PGHOST', 'postgres.railway.internal'),
-        'PORT': os.environ.get('PGPORT', '5432'),
-        'OPTIONS': {
-            'sslmode': 'require',
-        },
+_database_url = os.environ.get('DATABASE_URL', '').strip()
+_postgres_host = os.environ.get('PGHOST', '').strip()
+if _database_url:
+    _parsed_database_url = urlparse(_database_url)
+    if _parsed_database_url.scheme not in {'postgres', 'postgresql'} or not _parsed_database_url.path.strip('/'):
+        raise RuntimeError('DATABASE_URL must be a valid PostgreSQL connection URL.')
+    _database_options = {
+        key: values[-1]
+        for key, values in parse_qs(_parsed_database_url.query).items()
+        if key == 'sslmode'
     }
-}
+    if not DEBUG:
+        _database_options.setdefault('sslmode', 'require')
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': unquote(_parsed_database_url.path.lstrip('/')),
+            'USER': unquote(_parsed_database_url.username or ''),
+            'PASSWORD': unquote(_parsed_database_url.password or ''),
+            'HOST': _parsed_database_url.hostname or '',
+            'PORT': str(_parsed_database_url.port or 5432),
+            'OPTIONS': _database_options,
+        }
+    }
+elif DEBUG and not _postgres_host:
+    # Railway's private Postgres hostname is not resolvable from a local PC.
+    # A local SQLite database keeps `runserver` usable without touching production data.
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': os.environ.get('PGDATABASE', 'railway'),
+            'USER': os.environ.get('PGUSER', 'postgres'),
+            'PASSWORD': os.environ.get('DB_PASSWORD') or os.environ.get('PGPASSWORD', ''),
+            'HOST': _postgres_host or 'postgres.railway.internal',
+            'PORT': os.environ.get('PGPORT', '5432'),
+            'OPTIONS': {
+                'sslmode': os.environ.get('PGSSLMODE', 'require' if not DEBUG else 'prefer'),
+            },
+        }
+    }
 
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators

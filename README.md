@@ -94,3 +94,5 @@ The task sends only rows whose next reminder time has arrived; it does not messa
 ## Database credentials
 
 The database password is read from the private `DB_PASSWORD` environment variable or the local `.env` file. Keep database credentials out of source files. Set `DB_PASSWORD` in your hosting environment before deploying and in local `.env` before running the server. Rotate any database password that was previously stored in a source file or shared.
+
+For local development (`DEBUG=True`), the app uses the ignored `db.sqlite3` file unless `DATABASE_URL` or `PGHOST` is explicitly set. Railway's `postgres.railway.internal` address is private to Railway and cannot be resolved from a developer PC; use Railway's public PostgreSQL connection URL in the private `.env` only when local development must access the hosted database. Never commit that URL.
