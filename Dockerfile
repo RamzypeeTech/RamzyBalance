@@ -1,0 +1,24 @@
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    VIRTUAL_ENV=/app/.venv \
+    PATH="/app/.venv/bin:$PATH"
+
+WORKDIR /app
+
+# Keep every dependency, including the PostgreSQL driver, inside the app's runtime venv.
+RUN python -m venv /app/.venv
+COPY requirements.txt /app/requirements.txt
+RUN /app/.venv/bin/python -m pip install --no-cache-dir --upgrade pip \
+    && /app/.venv/bin/python -m pip install --no-cache-dir -r /app/requirements.txt \
+    && /app/.venv/bin/python -c "import psycopg; print('psycopg', psycopg.__version__)"
+
+COPY . /app
+
+RUN /app/.venv/bin/python manage.py collectstatic --noinput
+
+EXPOSE 8000
+
+# Use the same app venv for the web server and all Django management commands.
+CMD ["sh", "-c", "exec /app/.venv/bin/gunicorn book_keeping.wsgi:application --bind 0.0.0.0:${PORT:-8000} --workers ${WEB_CONCURRENCY:-2}"]
