@@ -20,7 +20,12 @@ COPY . /app
 RUN DEBUG=False \
     DJANGO_SECRET_KEY=container-build-static-check-only \
     /app/.venv/bin/python manage.py collectstatic --noinput \
-    && test -f /app/staticfiles/css/main.css
+    && test -f /app/staticfiles/css/main.css \
+    && test -f /app/staticfiles/css/public-site.css \
+    && test -f /app/staticfiles/css/variables.css \
+    && test -f /app/staticfiles/js/theme.js \
+    && test -f /app/staticfiles/assets/images/logo.svg \
+    && test -f /app/staticfiles/assets/icons/favicon.svg
 
 EXPOSE 8000
 
