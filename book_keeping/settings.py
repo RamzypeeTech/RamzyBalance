@@ -53,6 +53,7 @@ CSRF_TRUSTED_ORIGINS = [
 
 # Production requests are expected to arrive through HTTPS. Configure the
 # public host and proxy/TLS termination to match the deployment provider.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_SSL_REDIRECT = os.environ.get(
     "DJANGO_SECURE_SSL_REDIRECT", "false" if DEBUG else "true"
 ).strip().lower() in {"1", "true", "yes", "on"}
