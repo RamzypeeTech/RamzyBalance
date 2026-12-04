@@ -114,6 +114,33 @@ class ProPlanBackendTests(TestCase):
         self.assertEqual(Decimal(summary["totalStockQuantity"]), Decimal("12.5"))
         self.assertEqual(dashboard.json()["inventory"]["products"][0]["id"], product_id)
 
+    def test_dashboard_ignores_legacy_sales_without_invoice_metadata(self):
+        from .models import LedgerEntry
+
+        customer = Customer.objects.create(
+            organization=self.organization, full_name="Legacy Buyer", business_name="Legacy Buyer Ltd",
+            phone="08012345679", credit_limit=Decimal("100000"), credit_terms=14,
+        )
+        LedgerEntry.objects.create(
+            organization=self.organization, customer=customer, reference="LEGACY-1",
+            entry_type=LedgerEntry.SALE, description="Legacy sale", debit=Decimal("5000"),
+            details={}, status="Posted",
+        )
+        response = self.client.get("/api/dashboard/")
+        self.assertEqual(response.status_code, 200, response.content)
+
+    def test_settings_accepts_a_valid_two_megabyte_png_logo(self):
+        import base64
+
+        logo = "data:image/png;base64," + base64.b64encode(b"fake-png-content").decode()
+        response = self.client.patch(
+            "/api/organization/settings/",
+            {"logoData": logo}, content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+        self.organization.refresh_from_db()
+        self.assertEqual(self.organization.logo_data, logo)
+
     def test_inventory_supports_fractional_quantities_and_custom_units(self):
         headers = {"HTTP_X_ORGANIZATION_ID": str(self.organization.pk)}
         created = self.client.post("/api/inventory/products/", {

@@ -647,7 +647,7 @@ def dashboard_api(request):
     today_sales = entries.filter(entry_type=LedgerEntry.SALE, posted_at__date=today).aggregate(total=Sum("debit"))["total"] or Decimal("0")
     today_collections = entries.filter(entry_type=LedgerEntry.PAYMENT, posted_at__date=today).aggregate(total=Sum("credit"))["total"] or Decimal("0")
     collected = sum((e.credit for e in period_entries if e.entry_type == LedgerEntry.PAYMENT), Decimal("0"))
-    collected -= sum((e.debit for e in period_entries if e.entry_type == LedgerEntry.ADJUSTMENT and e.details.get("direction") == "DEBIT_INCREASE_DEBT"), Decimal("0"))
+    collected -= sum((e.debit for e in period_entries if e.entry_type == LedgerEntry.ADJUSTMENT and isinstance(e.details, dict) and e.details.get("direction") == "DEBIT_INCREASE_DEBT"), Decimal("0"))
     receivables = sum((max(Decimal("0"), totals["balance"]) for totals in customer_totals.values()), Decimal("0"))
     overdue = sum((min(max(Decimal("0"), customer_totals.get(c.pk, {}).get("overdue", Decimal("0"))), max(Decimal("0"), customer_totals.get(c.pk, {}).get("balance", Decimal("0")))) for c in customers), Decimal("0"))
     eligible_customers = [c for c in customers if not c.is_suspended]
@@ -684,7 +684,7 @@ def dashboard_api(request):
             sales_buckets[idx] += entry.debit
         elif entry.entry_type == LedgerEntry.PAYMENT:
             payment_buckets[idx] += entry.credit
-        elif entry.entry_type == LedgerEntry.ADJUSTMENT and entry.details.get("direction") == "DEBIT_INCREASE_DEBT":
+        elif entry.entry_type == LedgerEntry.ADJUSTMENT and isinstance(entry.details, dict) and entry.details.get("direction") == "DEBIT_INCREASE_DEBT":
             payment_buckets[idx] -= entry.debit
     sales = [float(value) for value in sales_buckets]
     payments = [float(value) for value in payment_buckets]
@@ -720,7 +720,7 @@ def dashboard_api(request):
                 row["creditSales"] += entry.debit
             elif entry.entry_type == LedgerEntry.PAYMENT:
                 row["collections"] += entry.credit
-            elif entry.entry_type == LedgerEntry.ADJUSTMENT and entry.details.get("direction") == "DEBIT_INCREASE_DEBT":
+            elif entry.entry_type == LedgerEntry.ADJUSTMENT and isinstance(entry.details, dict) and entry.details.get("direction") == "DEBIT_INCREASE_DEBT":
                 row["collections"] -= entry.debit
         if expense_access:
             for expense in Expense.objects.filter(
@@ -733,7 +733,8 @@ def dashboard_api(request):
             daily_totals.update({"expenses": Decimal("0"), "netCashFlow": Decimal("0")})
         serialized_daily_rows = []
         for row in daily_rows.values():
-            row["netCashFlow"] = row.get("collections", Decimal("0")) - row.get("expenses", Decimal("0")) if expense_access else Decimal("0")
+            if expense_access:
+                row["netCashFlow"] = row.get("collections", Decimal("0")) - row.get("expenses", Decimal("0"))
             for key in ("creditSales", "collections", "expenses", "netCashFlow"):
                 if key in row:
                     daily_totals[key] += row[key]
@@ -2665,15 +2666,24 @@ def _invoice_summaries(organization, customer_id=None):
     entries = list(sales)
     paid_by_invoice = {}
     for payment in LedgerEntry.objects.filter(organization=organization, entry_type__in=(LedgerEntry.PAYMENT, LedgerEntry.ADJUSTMENT), status="Posted"):
-        for allocation in payment.details.get("allocations", []):
+        payment_details = payment.details if isinstance(payment.details, dict) else {}
+        allocations = payment_details.get("allocations", [])
+        if not isinstance(allocations, list):
+            continue
+        for allocation in allocations:
+            if not isinstance(allocation, dict):
+                continue
             key = str(allocation.get("invoiceId", ""))
             paid_by_invoice[key] = paid_by_invoice.get(key, Decimal("0")) + Decimal(str(allocation.get("amount", 0)))
     invoices = []
     for entry in entries:
-        invoice = dict(entry.details.get("invoice", {}))
-        if not invoice:
+        entry_details = entry.details if isinstance(entry.details, dict) else {}
+        invoice_data = entry_details.get("invoice", {})
+        invoice = dict(invoice_data) if isinstance(invoice_data, dict) else {}
+        invoice_id = invoice.get("id")
+        if not invoice_id:
             continue
-        paid = min(entry.debit, max(Decimal("0"), paid_by_invoice.get(str(invoice["id"]), Decimal("0"))))
+        paid = min(entry.debit, max(Decimal("0"), paid_by_invoice.get(str(invoice_id), Decimal("0"))))
         remaining = max(Decimal("0"), entry.debit - paid)
         grace_days = int((organization.app_settings or {}).get("gracePeriodDays", 3))
         is_overdue = bool(remaining and entry.due_date and entry.due_date < timezone.localdate() - timedelta(days=grace_days))

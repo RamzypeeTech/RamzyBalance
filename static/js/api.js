@@ -12,6 +12,7 @@ window.LedgerApp = window.LedgerApp || {};
   'use strict';
 
   const Utils = App.Utils;
+  let activeUserMemoryCache = null;
 
   /* ------------------------------------------------------------------------
      1. Django REST Framework Endpoint Configuration
@@ -301,7 +302,15 @@ window.LedgerApp = window.LedgerApp || {};
           const parsed = JSON.parse(raw);
           if (parsed && parsed.orgId === org.id) {
             if (parsed.backendUser) {
-              return { ...parsed, id: parsed.staffId || parsed.id, orgId: org.id };
+              const cached = activeUserMemoryCache && String(activeUserMemoryCache.id) === String(parsed.staffId || parsed.id)
+                ? activeUserMemoryCache : null;
+              return {
+                ...parsed,
+                ...(cached && Object.prototype.hasOwnProperty.call(cached, 'profilePhoto')
+                  ? { profilePhoto: cached.profilePhoto } : {}),
+                id: parsed.staffId || parsed.id,
+                orgId: org.id
+              };
             }
             const liveStaff = (org.staff || []).find(s => s.id === parsed.id || s.email.toLowerCase() === parsed.email.toLowerCase());
             if (liveStaff) {
@@ -331,13 +340,25 @@ window.LedgerApp = window.LedgerApp || {};
     },
 
     setActiveUser(userObj) {
+      activeUserMemoryCache = userObj ? { ...userObj } : null;
       try {
         if (!userObj) {
           localStorage.removeItem(STORAGE_KEYS.ACTIVE_STAFF_USER);
         } else {
           localStorage.setItem(STORAGE_KEYS.ACTIVE_STAFF_USER, JSON.stringify(userObj));
         }
-      } catch (e) {}
+      } catch (e) {
+        // A base64 profile photo can exceed the browser's localStorage quota.
+        // Keep the account record durable there without the photo; the photo
+        // remains available in memory and is fetched from the API on next load.
+        if (userObj) {
+          try {
+            const compactUser = { ...userObj };
+            delete compactUser.profilePhoto;
+            localStorage.setItem(STORAGE_KEYS.ACTIVE_STAFF_USER, JSON.stringify(compactUser));
+          } catch (ignored) {}
+        }
+      }
     },
 
     async loadUserProfile() {
