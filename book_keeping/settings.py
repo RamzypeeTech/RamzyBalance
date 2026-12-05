@@ -302,12 +302,12 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-EMAIL_HOST = os.environ.get('EMAIL_HOST', 'smtp.gmail.com').strip() or 'smtp.gmail.com'
-EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
-EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '').strip()
-EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '').replace(' ', '').strip()
-EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'true').strip().lower() in {'1', 'true', 'yes'}
-EMAIL_USE_SSL = os.environ.get('EMAIL_USE_SSL', 'false').strip().lower() in {'1', 'true', 'yes'}
+EMAIL_HOST = os.environ.get('EMAIL_HOST', os.environ.get('SMTP_HOST', 'smtp.gmail.com')).strip() or 'smtp.gmail.com'
+EMAIL_PORT = int(os.environ.get('EMAIL_PORT', os.environ.get('SMTP_PORT', '587')))
+EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', os.environ.get('SMTP_USER', os.environ.get('EMAIL_USERNAME', ''))).strip()
+EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', os.environ.get('SMTP_PASSWORD', os.environ.get('EMAIL_PASSWORD', ''))).replace(' ', '').strip()
+EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', os.environ.get('SMTP_USE_TLS', 'true')).strip().lower() in {'1', 'true', 'yes'}
+EMAIL_USE_SSL = os.environ.get('EMAIL_USE_SSL', os.environ.get('SMTP_USE_SSL', 'false')).strip().lower() in {'1', 'true', 'yes'}
 EMAIL_TIMEOUT = int(os.environ.get('EMAIL_TIMEOUT', '20'))
 EMAIL_BACKEND = os.environ.get(
     'EMAIL_BACKEND',
@@ -318,7 +318,7 @@ EMAIL_BACKEND = os.environ.get(
     ),
 )
 DEFAULT_FROM_EMAIL = os.environ.get(
-    'DEFAULT_FROM_EMAIL', EMAIL_HOST_USER or 'RamzyBalance <no-reply@ramzybalance.local>'
+    'DEFAULT_FROM_EMAIL', os.environ.get('FROM_EMAIL', EMAIL_HOST_USER or 'RamzyBalance <no-reply@ramzybalance.local>')
 )
 PUBLIC_APP_URL = os.environ.get('PUBLIC_APP_URL', '').rstrip('/')
 PAYSTACK_SECRET_KEY = os.environ.get("PAYSTACK_SECRET_KEY", "").strip()
