@@ -41,6 +41,30 @@ from .models import (AuditEvent, Customer, Expense, InventoryLocation, Inventory
 logger = logging.getLogger(__name__)
 
 
+def _send_resend_email(subject, body, recipient):
+    if not settings.RESEND_API_KEY:
+        return None
+    payload = json.dumps({
+        "from": settings.RESEND_FROM_EMAIL,
+        "to": [recipient],
+        "subject": subject,
+        "text": body,
+    }).encode("utf-8")
+    request = urllib.request.Request(
+        "https://api.resend.com/emails", data=payload,
+        headers={"Authorization": f"Bearer {settings.RESEND_API_KEY}", "Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=20) as response:
+        return 1 if 200 <= response.status < 300 else 0
+
+
+def _send_application_email(subject, body, recipient):
+    if settings.RESEND_API_KEY:
+        return _send_resend_email(subject, body, recipient)
+    return send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [recipient], fail_silently=False)
+
+
 @login_required
 @require_http_methods(["GET", "PUT", "PATCH", "DELETE"])
 def user_profile_api(request):
@@ -372,12 +396,10 @@ def password_reset_request_api(request):
         reset_url = _app_absolute_url(request, reverse("reset-password"))
         reset_url = f"{reset_url}?uid={uid}&token={token}"
         try:
-            reset_sent = send_mail(
+            reset_sent = _send_application_email(
                 "Reset your RamzyBalance password",
                 f"A password reset was requested for your account. Use this one-time link within 15 minutes to choose a new password:\n\n{reset_url}\n\nIf you did not request this, you can ignore this email.",
-                settings.DEFAULT_FROM_EMAIL,
-                [user.email],
-                fail_silently=False,
+                user.email,
             )
             if not reset_sent:
                 logger.error("Mail backend accepted no password reset email for user %s", user.pk)
