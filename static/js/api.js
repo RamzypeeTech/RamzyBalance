@@ -680,7 +680,8 @@ window.LedgerApp = window.LedgerApp || {};
       return this.drfRequest(API_CONFIG.ENDPOINTS.FORGOT_PASSWORD, {
         method: 'POST',
         body: JSON.stringify({ email: cleanEmail }),
-        skipAuthRefresh: true
+        skipAuthRefresh: true,
+        timeoutMs: 45000
       });
     },
 
@@ -2279,7 +2280,7 @@ window.LedgerApp = window.LedgerApp || {};
       });
 
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), API_CONFIG.TIMEOUT_MS);
+      const timer = setTimeout(() => controller.abort(), options.timeoutMs || API_CONFIG.TIMEOUT_MS);
 
       try {
         let response = await fetch(`${baseUrl.replace(/\/$/, '')}${endpoint}`, {
@@ -2367,6 +2368,16 @@ window.LedgerApp = window.LedgerApp || {};
         return data;
       } catch (err) {
         clearTimeout(timer);
+        if (err && err.name === 'AbortError') {
+          const timeoutError = new Error(
+            endpoint === API_CONFIG.ENDPOINTS.FORGOT_PASSWORD
+              ? 'The email server took too long to respond. Please retry shortly.'
+              : 'The server took too long to respond. Please retry.'
+          );
+          timeoutError.name = 'RequestTimeoutError';
+          timeoutError.status = 504;
+          throw timeoutError;
+        }
         throw err;
       }
     }
