@@ -328,6 +328,10 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
             showFieldError('reset-email', 'reset-email-error', 'Please enter your registered email address.');
             valid = false;
           }
+          if (!/^\d{4}$/.test(token)) {
+            showFieldError('reset-token', 'reset-token-error', 'Enter the 4-digit code sent to your email.');
+            valid = false;
+          }
           if (!pwd || pwd.length < 8) {
             showFieldError('new-password', 'new-password-error', 'Password must be at least 8 characters long.');
             valid = false;
