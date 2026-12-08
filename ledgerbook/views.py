@@ -2727,11 +2727,11 @@ def _invoice_summaries(organization, customer_id=None):
 def _send_customer_email(customer, subject, body):
     if not customer.email:
         return False
-    if settings.EMAIL_BACKEND == "django.core.mail.backends.console.EmailBackend":
+    if not settings.RESEND_API_KEY and settings.EMAIL_BACKEND == "django.core.mail.backends.console.EmailBackend":
         logger.warning("Customer email not delivered to %s because EMAIL_BACKEND is the console backend.", customer.email)
         return False
     try:
-        return send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [customer.email], fail_silently=False) == 1
+        return _send_application_email(subject, body, customer.email) == 1
     except Exception:
         logger.exception("Could not deliver customer email to %s.", customer.email)
         return False
