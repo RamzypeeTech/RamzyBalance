@@ -41,27 +41,7 @@ from .models import (AuditEvent, Customer, Expense, InventoryLocation, Inventory
 logger = logging.getLogger(__name__)
 
 
-def _send_resend_email(subject, body, recipient):
-    if not settings.RESEND_API_KEY:
-        return None
-    payload = json.dumps({
-        "from": settings.RESEND_FROM_EMAIL,
-        "to": [recipient],
-        "subject": subject,
-        "text": body,
-    }).encode("utf-8")
-    request = urllib.request.Request(
-        "https://api.resend.com/emails", data=payload,
-        headers={"Authorization": f"Bearer {settings.RESEND_API_KEY}", "Content-Type": "application/json"},
-        method="POST",
-    )
-    with urllib.request.urlopen(request, timeout=20) as response:
-        return 1 if 200 <= response.status < 300 else 0
-
-
 def _send_application_email(subject, body, recipient):
-    if settings.RESEND_API_KEY:
-        return _send_resend_email(subject, body, recipient)
     return send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [recipient], fail_silently=False)
 
 
@@ -391,6 +371,13 @@ def password_reset_request_api(request):
     User = get_user_model()
     user = User.objects.filter(email__iexact=email, is_active=True).first()
     if user and user.has_usable_password():
+        from .models import PasswordResetOTP
+        reset_code = str(secrets.randbelow(9000) + 1000)
+        PasswordResetOTP.objects.filter(user=user, is_used=False).update(is_used=True)
+        PasswordResetOTP.objects.create(
+            user=user, code_hash=make_password(reset_code),
+            expires_at=timezone.now() + timedelta(minutes=10),
+        )
         membership = StaffMember.objects.filter(user=user, is_active=True).select_related("organization").first()
         if membership:
             OrganizationNotification.objects.create(
@@ -401,14 +388,10 @@ def password_reset_request_api(request):
                 title="Password reset request awaiting approval",
                 message=f"{user.get_full_name() or user.email} requested a password reset. Verify the request and set a new temporary password from Staff Management.",
             )
-        uid = urlsafe_base64_encode(force_bytes(user.pk))
-        token = default_token_generator.make_token(user)
-        reset_url = _app_absolute_url(request, reverse("reset-password"))
-        reset_url = f"{reset_url}?uid={uid}&token={token}"
         try:
             reset_sent = _send_application_email(
-                "Reset your RamzyBalance password",
-                f"A password reset was requested for your account. Use this one-time link within 15 minutes to choose a new password:\n\n{reset_url}\n\nIf you did not request this, you can ignore this email.",
+                "Your RamzyBalance password reset code",
+                f"Your one-time RamzyBalance password reset code is {reset_code}. It expires in 10 minutes and can be used once.",
                 user.email,
             )
             if not reset_sent:
@@ -433,14 +416,14 @@ def password_reset_confirm_api(request):
         return error
     email = str(payload.get("email", "")).strip().lower()
     uid = str(payload.get("uid", "")).strip()
-    token = str(payload.get("token", "")).strip()
+    token = str(payload.get("token", payload.get("code", ""))).strip()
     password = payload.get("new_password", "")
     confirm_password = payload.get("re_new_password", password)
     errors = {}
     if not email:
         errors["email"] = ["Enter the email address for this account."]
     if not token:
-        errors["token"] = ["Use the reset link from your email or enter its token."]
+        errors["token"] = ["Enter the 4-digit code from your email."]
     if not isinstance(password, str) or not password:
         errors["new_password"] = ["Enter a new password."]
     if password != confirm_password:
@@ -458,8 +441,21 @@ def password_reset_confirm_api(request):
             user = None
     if user is None and email:
         user = User.objects.filter(email__iexact=email, is_active=True).first()
-    if user is None or user.email.lower() != email or not default_token_generator.check_token(user, token):
-        return JsonResponse({"token": ["This password reset link is invalid or has expired. Request a new link."]}, status=400)
+    if user is None or user.email.lower() != email:
+        return JsonResponse({"token": ["This 4-digit code is invalid or has expired. Request a new code."]}, status=400)
+    from .models import PasswordResetOTP
+    with transaction.atomic():
+        otp = PasswordResetOTP.objects.select_for_update().filter(user=user, is_used=False).order_by("-created_at").first()
+        valid = otp and otp.expires_at > timezone.now() and otp.attempts < 5 and check_password(token, otp.code_hash)
+        if not valid:
+            if otp:
+                otp.attempts += 1
+                if otp.attempts >= 5:
+                    otp.is_used = True
+                otp.save(update_fields=["attempts", "is_used"])
+            return JsonResponse({"token": ["This 4-digit code is invalid or has expired. Request a new code."]}, status=400)
+        otp.is_used = True
+        otp.save(update_fields=["is_used"])
 
     try:
         validate_password(password, user)
@@ -2727,7 +2723,7 @@ def _invoice_summaries(organization, customer_id=None):
 def _send_customer_email(customer, subject, body):
     if not customer.email:
         return False
-    if not settings.RESEND_API_KEY and settings.EMAIL_BACKEND == "django.core.mail.backends.console.EmailBackend":
+    if settings.EMAIL_BACKEND == "django.core.mail.backends.console.EmailBackend":
         logger.warning("Customer email not delivered to %s because EMAIL_BACKEND is the console backend.", customer.email)
         return False
     try:

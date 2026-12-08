@@ -263,12 +263,12 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
               if (targetSpan) targetSpan.textContent = email;
               const deliveryMessage = document.getElementById('reset-delivery-message');
               if (deliveryMessage && resetResult && resetResult.email_delivery_mode === 'console') {
-                deliveryMessage.textContent = 'Email delivery is not configured on this server. If an account exists, its reset link was written to the server console. Configure SMTP to deliver links to inboxes.';
+                deliveryMessage.textContent = 'Email delivery is not configured on this server. If an account exists, its reset code was written to the server console. Configure SMTP to deliver codes to inboxes.';
               }
               successBox.classList.remove('hidden');
             }
             if (resetResult && resetResult.email_delivery_mode === 'console') {
-              Utils.showToast('No email was delivered. The reset link is in the server console when the account exists.', 'warning', 'Email Delivery Not Configured');
+              Utils.showToast('No email was delivered. The reset code is in the server console when the account exists.', 'warning', 'Email Delivery Not Configured');
             } else {
               Utils.showToast('If an account matches that email, check its inbox and spam folder for reset instructions.', 'success', 'Recovery Request Received');
             }

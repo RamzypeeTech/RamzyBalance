@@ -320,8 +320,6 @@ EMAIL_BACKEND = os.environ.get(
 DEFAULT_FROM_EMAIL = os.environ.get(
     'DEFAULT_FROM_EMAIL', os.environ.get('FROM_EMAIL', EMAIL_HOST_USER or 'RamzyBalance <no-reply@ramzybalance.local>')
 )
-RESEND_API_KEY = os.environ.get('RESEND_API_KEY', '').strip()
-RESEND_FROM_EMAIL = os.environ.get('RESEND_FROM_EMAIL', DEFAULT_FROM_EMAIL).strip()
 PUBLIC_APP_URL = os.environ.get('PUBLIC_APP_URL', '').rstrip('/')
 PAYSTACK_SECRET_KEY = os.environ.get("PAYSTACK_SECRET_KEY", "").strip()
 PAYSTACK_PUBLIC_KEY = os.environ.get("PAYSTACK_PUBLIC_KEY", "").strip()

@@ -201,6 +201,35 @@ class StaffMember(models.Model):
         constraints = [models.UniqueConstraint(fields=("organization", "user"), name="unique_org_staff_user")]
 
 
+class PasswordResetOTP(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="password_reset_otps")
+    code_hash = models.CharField(max_length=256)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+    is_used = models.BooleanField(default=False)
+
+
+class RecoveryBackupCode(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="recovery_backup_codes")
+    code_hash = models.CharField(max_length=256)
+    created_at = models.DateTimeField(auto_now_add=True)
+    used_at = models.DateTimeField(null=True, blank=True)
+
+
+class PaymentReminderLog(models.Model):
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, related_name="payment_reminder_logs")
+    customer = models.ForeignKey(Customer, on_delete=models.CASCADE, related_name="payment_reminder_logs")
+    channel = models.CharField(max_length=20, choices=[("email", "Email"), ("in_app", "In-app")])
+    amount_owed = models.DecimalField(max_digits=14, decimal_places=2)
+    status = models.CharField(max_length=20, choices=[("sent", "Sent"), ("recorded", "Recorded"), ("failed", "Failed")])
+    error_message = models.CharField(max_length=500, blank=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    class Meta:
+        indexes = [models.Index(fields=("organization", "customer", "created_at"))]
+
+
 class OrganizationSubscription(models.Model):
     organization = models.OneToOneField(Organization, on_delete=models.CASCADE, related_name="subscription")
     plan_id = models.CharField(max_length=20, default="trial")
