@@ -39,6 +39,7 @@ window.LedgerApp = window.LedgerApp || {};
       EXPENSE_VOID: (id) => `/api/expenses/${encodeURIComponent(id)}/void/`,
       CUSTOMERS: '/api/customers/',
       CUSTOMER_DETAIL: (id) => `/api/customers/${encodeURIComponent(id)}/`,
+      CUSTOMER_REMINDER: (id) => `/api/customers/${encodeURIComponent(id)}/reminder/`,
       CREDIT_SALES: '/api/credit-sales/',
       PAYMENTS: '/api/payments/',
       TRANSACTIONS: '/api/transactions/',
@@ -1456,6 +1457,16 @@ window.LedgerApp = window.LedgerApp || {};
       });
       await this.loadStaffFromBackend();
       return result;
+    },
+
+    async resetStaffPassword(staffId) {
+      return this.drfRequest(API_CONFIG.ENDPOINTS.STAFF, {
+        method: 'PATCH', body: JSON.stringify({ id: staffId, action: 'reset_password' })
+      });
+    },
+
+    async sendCustomerReminder(customerId) {
+      return this.drfRequest(API_CONFIG.ENDPOINTS.CUSTOMER_REMINDER(customerId), { method: 'POST' });
     },
 
     /**

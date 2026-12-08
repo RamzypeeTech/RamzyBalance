@@ -36,6 +36,7 @@ from django.views.decorators.csrf import csrf_exempt
 from .models import (AuditEvent, Customer, Expense, InventoryLocation, InventoryLocationStock, InventoryProduct,
                      InvoiceReminder, LedgerEntry, Organization, OrganizationNotification, OrganizationSubscription,
                      StaffMember, StockMovement, StockTransfer, SubscriptionBillingRecord, SupplierInvoice, SupplierPayment,
+                     PasswordResetOTP, RecoveryBackupCode, PaymentReminderLog,
                      UserProfile)
 
 logger = logging.getLogger(__name__)
@@ -353,6 +354,18 @@ def logout_api(request):
     auth_logout(request)
     response = JsonResponse({"authenticated": False})
     return _remember_account_browser(request, response) if was_authenticated else response
+
+
+@require_http_methods(["POST"])
+@login_required
+def recovery_backup_codes_api(request):
+    organization = _inventory_org(request)
+    if organization is None or request.user.pk != organization.owner_id:
+        return _inventory_error("Only the shop owner can manage recovery backup codes.", 403)
+    codes = [str(secrets.randbelow(90000000) + 10000000) for _ in range(8)]
+    RecoveryBackupCode.objects.filter(user=request.user, used_at__isnull=True).update(used_at=timezone.now())
+    RecoveryBackupCode.objects.bulk_create([RecoveryBackupCode(user=request.user, code_hash=make_password(code)) for code in codes])
+    return JsonResponse({"codes": codes})
 
 
 @require_http_methods(["POST"])
@@ -1319,6 +1332,28 @@ def pro_audit_api(request):
 
 @login_required
 @require_http_methods(["GET", "POST", "PATCH"])
+def manual_customer_reminder_api(request, customer_id):
+    organization = _inventory_org(request)
+    if organization is None:
+        return _inventory_error("Complete organization onboarding first.", 409)
+    customer = Customer.objects.filter(pk=customer_id, organization=organization, is_active=True).first()
+    if not customer:
+        return _inventory_error("Customer not found.", 404)
+    invoices = [row for row in _invoice_summaries(organization, customer.pk) if Decimal(str(row["remainingBalance"])) > 0]
+    owed = _customer_balance(customer)["balance"]
+    if owed <= 0:
+        return _inventory_error("This customer has no outstanding balance.", 400)
+    if customer.email and _send_customer_invoice_reminder(organization, customer, invoices):
+        log = PaymentReminderLog.objects.create(organization=organization, customer=customer, channel="email", amount_owed=owed, status="sent", sent_at=timezone.now())
+        return JsonResponse({"status": "sent", "message": "Reminder sent by email.", "logId": log.pk})
+    message = f"{organization.name}: {customer.full_name} owes {organization.currency} {owed:,.2f}. Please contact the shop to arrange payment."
+    log = PaymentReminderLog.objects.create(organization=organization, customer=customer, channel="in_app", amount_owed=owed, status="recorded", sent_at=timezone.now())
+    OrganizationNotification.objects.create(organization=organization, reference_key=f"reminder:{log.pk}", type="warning", category="Payment Reminder", title="Owing customer reminder", message=message, customer=customer)
+    return JsonResponse({"status": "recorded", "message": message, "logId": log.pk})
+
+
+@login_required
+@require_http_methods(["GET", "POST", "PATCH"])
 def staff_api(request):
     organization = _inventory_org(request)
     if organization is None or not _can(request, "staff"):
@@ -1345,6 +1380,14 @@ def staff_api(request):
         member = StaffMember.objects.filter(pk=member_id, organization=organization).first()
         if not member:
             return _inventory_error("Staff account not found.", 404)
+        if payload.get("action") == "reset_password":
+            temporary_password = secrets.token_urlsafe(9)
+            member.user.set_password(temporary_password)
+            member.user.save(update_fields=["password"])
+            member.must_change_password = True
+            member.save(update_fields=["must_change_password", "updated_at"])
+            _audit_event(request, organization, "staff_password_reset", "StaffMember", member.pk, member.user.email)
+            return JsonResponse({"id": str(member.pk), "temporary_password": temporary_password, "must_change_password": True})
         old_active = member.is_active
         if payload.get("is_active") is True and not member.is_active:
             subscription = _subscription_for(organization)

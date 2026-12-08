@@ -389,6 +389,7 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
           </div>
           <div class="modal-footer">
             ${assignedPwd ? `<button type="button" class="btn btn-secondary" id="cred-copy-btn"><i data-lucide="copy"></i> Copy Credentials</button>` : ''}
+            ${!assignedPwd ? `<button type="button" class="btn btn-danger-outline" id="cred-reset-btn"><i data-lucide="key-round"></i> Reset Password</button>` : ''}
             <button type="button" class="btn btn-primary" id="cred-modal-done">Done</button>
           </div>
         </div>
@@ -399,6 +400,18 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
 
       root.querySelector('#cred-modal-close').onclick = () => App.Modals.close();
       root.querySelector('#cred-modal-done').onclick = () => App.Modals.close();
+      const resetBtn = root.querySelector('#cred-reset-btn');
+      if (resetBtn) resetBtn.onclick = async () => {
+        resetBtn.disabled = true;
+        try {
+          const result = await App.API.resetStaffPassword(member.id);
+          App.Modals.close();
+          this.showStaffCredentialsModal(member, result.temporary_password);
+        } catch (error) {
+          Utils.showToast(error.message || 'Password reset failed.', 'danger', 'Reset Failed');
+          resetBtn.disabled = false;
+        }
+      };
       const copyButton = root.querySelector('#cred-copy-btn');
       if (copyButton) copyButton.onclick = () => {
         const text = `Organization: ${org.name}\nStaff: ${member.name} (${member.role})\nLogin Email: ${member.email}\nPassword: ${assignedPwd}`;
