@@ -391,6 +391,16 @@ def password_reset_request_api(request):
     User = get_user_model()
     user = User.objects.filter(email__iexact=email, is_active=True).first()
     if user and user.has_usable_password():
+        membership = StaffMember.objects.filter(user=user, is_active=True).select_related("organization").first()
+        if membership:
+            OrganizationNotification.objects.create(
+                organization=membership.organization,
+                reference_key=f"password-reset-request:{user.pk}:{timezone.now().timestamp()}",
+                type="warning",
+                category="Account Security",
+                title="Password reset request awaiting approval",
+                message=f"{user.get_full_name() or user.email} requested a password reset. Verify the request and set a new temporary password from Staff Management.",
+            )
         uid = urlsafe_base64_encode(force_bytes(user.pk))
         token = default_token_generator.make_token(user)
         reset_url = _app_absolute_url(request, reverse("reset-password"))

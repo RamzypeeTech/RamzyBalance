@@ -11,7 +11,10 @@
       <h1 class="mt-1 text-2xl font-bold text-font-important-light dark:text-font-important-dark">Owner overview</h1>
       <p class="mt-1 text-sm text-font-subtle-light dark:text-font-subtle-dark">Your businesses, subscriptions, payment requests, and ledger activity.</p>
     </div>
-    <a href="{% url 'owner-control' %}" class="rounded-default bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">Open Control Room</a>
+    <div class="flex flex-wrap gap-2">
+      <a href="{% url 'owner-control' %}" class="rounded-default bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700">Open Control Room</a>
+      <form method="post" action="{% url 'admin:logout' %}">{% csrf_token %}<button type="submit" class="rounded-default border border-base-300 px-4 py-2 text-sm font-semibold text-base-700 hover:bg-base-50">Log out</button></form>
+    </div>
   </div>
 
   <section class="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5" aria-label="Platform metrics">
