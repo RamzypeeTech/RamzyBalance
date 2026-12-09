@@ -278,7 +278,7 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
           } finally {
             if (submitBtn) {
               submitBtn.disabled = false;
-              submitBtn.innerHTML = '<i data-lucide="mail"></i><span>Send Password Reset Link</span>';
+              submitBtn.innerHTML = '<i data-lucide="mail"></i><span>Send 4-Digit Recovery Code</span>';
               Utils.refreshIcons();
             }
           }

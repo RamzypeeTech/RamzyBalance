@@ -674,7 +674,7 @@ window.LedgerApp = window.LedgerApp || {};
 
     /**
      * POST /api/auth/password-reset/
-     * Request a password reset link from Django REST Framework backend
+     * Request a 4-digit password recovery code from Django REST Framework backend
      */
     async requestPasswordReset(email) {
       const cleanEmail = String(email || '').trim().toLowerCase();

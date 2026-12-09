@@ -14,7 +14,7 @@ $env:PUBLIC_APP_URL = 'http://127.0.0.1:8000/'
 
 Create a Google App Password for the sending account and use it for `EMAIL_HOST_PASSWORD`; a regular Gmail password is not appropriate for SMTP app authentication. Keep the app password in environment variables or a deployment secret store; do not put it in source code. `PUBLIC_APP_URL` must be the address recipients can open. For local-only development, set it to `http://127.0.0.1:8000` and keep the server running while testing.
 
-After setting both Gmail variables, restart Django so it picks them up. Welcome messages are sent after registration. Reset links expire after 15 minutes and can only be used once. If delivery fails, inspect the Django server log for the mail error. For Google Workspace accounts, an administrator may need to allow SMTP access.
+After setting both Gmail variables, restart Django so it picks them up. Welcome messages are sent after registration. Recovery codes expire after 10 minutes and can only be used once. If delivery fails, inspect the Django server log for the mail error. For Google Workspace accounts, an administrator may need to allow SMTP access.
 
 ## Customer payment reminders
 

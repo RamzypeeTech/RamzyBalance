@@ -370,7 +370,7 @@ def recovery_backup_codes_api(request):
 
 @require_http_methods(["POST"])
 def password_reset_request_api(request):
-    """Send a single-use Django password reset link without account enumeration."""
+    """Send a single-use four-digit password recovery code without account enumeration."""
     payload, error = _read_json_payload(request)
     if error:
         return error
@@ -423,7 +423,7 @@ def password_reset_request_api(request):
 
 @require_http_methods(["POST"])
 def password_reset_confirm_api(request):
-    """Verify a reset token and securely replace the user's password."""
+    """Verify a four-digit recovery code and securely replace the user's password."""
     payload, error = _read_json_payload(request)
     if error:
         return error
