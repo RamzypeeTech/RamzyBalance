@@ -42,8 +42,31 @@ from .models import (AuditEvent, Customer, Expense, InventoryLocation, Inventory
 logger = logging.getLogger(__name__)
 
 
+def _send_resend_email(subject, body, recipient):
+    payload = json.dumps({"from": settings.RESEND_FROM_EMAIL, "to": [recipient], "subject": subject, "text": body}).encode()
+    request = urllib.request.Request(
+        "https://api.resend.com/emails", data=payload,
+        headers={"Authorization": f"Bearer {settings.RESEND_API_KEY}", "Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=20) as response:
+        if response.status < 200 or response.status >= 300:
+            raise OSError(f"Resend returned HTTP {response.status}")
+    return 1
+
+
 def _send_application_email(subject, body, recipient):
-    return send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [recipient], fail_silently=False)
+    try:
+        return send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [recipient], fail_silently=False)
+    except OSError:
+        logger.exception("SMTP delivery failed; attempting HTTPS email fallback.")
+        if not settings.RESEND_API_KEY:
+            raise
+        try:
+            return _send_resend_email(subject, body, recipient)
+        except Exception:
+            logger.exception("HTTPS email fallback failed for %s.", recipient)
+            raise
 
 
 @login_required
