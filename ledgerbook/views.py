@@ -49,9 +49,16 @@ def _send_resend_email(subject, body, recipient):
         headers={"Authorization": f"Bearer {settings.RESEND_API_KEY}", "Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(request, timeout=20) as response:
-        if response.status < 200 or response.status >= 300:
-            raise OSError(f"Resend returned HTTP {response.status}")
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            response_body = response.read().decode("utf-8", errors="replace")
+            if response.status < 200 or response.status >= 300:
+                logger.error("Resend email failed: HTTP %s response=%s", response.status, response_body[:2000])
+                raise OSError(f"Resend returned HTTP {response.status}")
+    except urllib.error.HTTPError as error:
+        response_body = error.read().decode("utf-8", errors="replace")
+        logger.error("Resend email failed: HTTP %s response=%s", error.code, response_body[:2000])
+        raise OSError(f"Resend returned HTTP {error.code}: {response_body[:500]}") from error
     return 1
 
 
