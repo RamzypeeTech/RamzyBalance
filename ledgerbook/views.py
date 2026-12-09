@@ -63,6 +63,11 @@ def _send_resend_email(subject, body, recipient):
 
 
 def _send_application_email(subject, body, recipient):
+    if settings.RESEND_API_KEY:
+        try:
+            return _send_resend_email(subject, body, recipient)
+        except Exception:
+            logger.exception("HTTPS email delivery failed; attempting SMTP fallback.")
     try:
         return send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [recipient], fail_silently=False)
     except OSError:
