@@ -17,7 +17,7 @@ from ledgerbook.views import (
 
 
 class Command(BaseCommand):
-    help = "Send customer reminders one day before due, on the due date, then daily while overdue."
+    help = "Send customer reminders 3 days and 1 day before due, on the due date, then daily while overdue."
 
     def handle(self, *args, **options):
         now = timezone.now()
@@ -50,7 +50,7 @@ class Command(BaseCommand):
                 owing = Decimal(str(invoice["remainingBalance"])) > 0
                 owing_since = datetime.fromisoformat(invoice["owingSince"])
                 due_date = datetime.fromisoformat(invoice["dueDate"]).date()
-                first_send_at = timezone.make_aware(datetime.combine(due_date - timedelta(days=1), datetime.min.time()))
+                first_send_at = timezone.make_aware(datetime.combine(due_date - timedelta(days=3), datetime.min.time()))
                 reminder = InvoiceReminder.objects.create(
                     organization=organization,
                     customer=customer,
@@ -78,12 +78,14 @@ class Command(BaseCommand):
                     reminder.completed_at = None
                     reminder.owing_since = now
                     due_date = datetime.fromisoformat(invoice["dueDate"]).date()
-                    reminder.next_reminder_at = timezone.make_aware(datetime.combine(due_date - timedelta(days=1), datetime.min.time()))
+                    reminder.next_reminder_at = timezone.make_aware(datetime.combine(due_date - timedelta(days=3), datetime.min.time()))
                     reminder.save(update_fields=["is_active", "completed_at", "owing_since", "next_reminder_at", "updated_at"])
                 elif owing and reminder.is_active:
                     # Normalize reminders created by older weekly-from-sale logic.
                     due_date = datetime.fromisoformat(invoice["dueDate"]).date()
                     if reminder.last_reminder_at is None:
+                        scheduled_date = due_date - timedelta(days=3)
+                    elif timezone.localtime(reminder.last_reminder_at).date() < due_date - timedelta(days=1):
                         scheduled_date = due_date - timedelta(days=1)
                     elif timezone.localtime(reminder.last_reminder_at).date() < due_date:
                         scheduled_date = due_date
@@ -175,7 +177,14 @@ class Command(BaseCommand):
                     ):
                         invoice = invoices_by_id.get(reminder.invoice_id)
                         due_date = datetime.fromisoformat(invoice["dueDate"]).date()
-                        next_send_date = due_date if now.date() < due_date else now.date() + timedelta(days=1)
+                        one_day_before = due_date - timedelta(days=1)
+                        next_send_date = (
+                            due_date - timedelta(days=1)
+                            if now.date() < one_day_before
+                            else due_date
+                            if now.date() < due_date
+                            else now.date() + timedelta(days=1)
+                        )
                         reminder.last_reminder_at = now
                         reminder.next_reminder_at = timezone.make_aware(datetime.combine(next_send_date, datetime.min.time()))
                         reminder.reminder_count += 1
