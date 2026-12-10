@@ -46,7 +46,12 @@ def _send_resend_email(subject, body, recipient):
     payload = json.dumps({"from": settings.RESEND_FROM_EMAIL, "to": [recipient], "subject": subject, "text": body}).encode()
     request = urllib.request.Request(
         "https://api.resend.com/emails", data=payload,
-        headers={"Authorization": f"Bearer {settings.RESEND_API_KEY}", "Content-Type": "application/json"},
+        headers={
+            "Authorization": f"Bearer {settings.RESEND_API_KEY}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "RamzyBalance/1.0",
+        },
         method="POST",
     )
     try:
