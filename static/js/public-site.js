@@ -1,4 +1,14 @@
 document.addEventListener('DOMContentLoaded', () => {
+  const productVideo = document.querySelector('.product-demo-video');
+  if (productVideo) {
+    const playlist = [productVideo.dataset.firstVideo, productVideo.dataset.secondVideo].filter(Boolean);
+    let videoIndex = 0;
+    productVideo.addEventListener('ended', () => {
+      videoIndex = (videoIndex + 1) % playlist.length;
+      productVideo.src = playlist[videoIndex];
+      productVideo.play().catch(() => {});
+    });
+  }
   const player = document.querySelector('[data-demo-player]');
   if (!player) return;
   const steps = [
