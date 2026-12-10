@@ -173,11 +173,37 @@ def index(request):
 
 def public_site(request, page="home"):
     """Public marketing pages, kept separate from the login-protected workspace."""
-    allowed = {"home", "features", "pricing", "about", "contact", "faq"}
+    allowed = {"home", "features", "pricing", "about", "contact", "faq", "team", "blog"}
     if page not in allowed:
         from django.http import Http404
         raise Http404
-    return render(request, f"public/{page}.html", {"public_page": page})
+    context = {"public_page": page}
+    if page == "contact" and request.method == "POST":
+        name = str(request.POST.get("name", "")).strip()
+        email = str(request.POST.get("email", "")).strip().lower()
+        subject = str(request.POST.get("subject", "")).strip()
+        message = str(request.POST.get("message", "")).strip()
+        context["contact_form"] = {"name": name, "email": email, "subject": subject, "message": message}
+        if not name or len(name) > 150 or not subject or len(subject) > 180 or not message or len(message) > 5000:
+            context["contact_error"] = "Please complete all fields using the allowed lengths."
+        else:
+            try:
+                validate_email(email)
+            except ValidationError:
+                context["contact_error"] = "Enter a valid email address so we can reply."
+            else:
+                try:
+                    _send_application_email(
+                        f"RamzyBalance contact message: {subject}",
+                        f"Name: {name}\nEmail: {email}\n\n{message}",
+                        settings.SUPPORT_EMAIL,
+                    )
+                    context["contact_sent"] = True
+                    context["contact_form"] = {}
+                except Exception:
+                    logger.exception("Public contact form email could not be sent.")
+                    context["contact_error"] = "We could not send your message right now. Please email support directly."
+    return render(request, f"public/{page}.html", context)
 
 
 @ensure_csrf_cookie
