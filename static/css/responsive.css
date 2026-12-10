@@ -4,6 +4,9 @@
    ========================================================================== */
 
 /* Ultra-Wide Desktop (1920px+) */
+html, body { max-width: 100%; overflow-x: hidden; }
+img, svg, video, canvas { max-width: 100%; }
+
 @media (min-width: 1920px) {
   :root {
     --content-max-width: 1760px;

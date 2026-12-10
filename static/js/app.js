@@ -50,8 +50,81 @@ if (!document.querySelector('script[data-theme-controller]')) {
     link.rel = 'noopener noreferrer';
     link.setAttribute('aria-label', 'Report an issue to RamzyBalance on WhatsApp');
     link.title = 'Report an issue on WhatsApp';
+    link.setAttribute('draggable', 'false');
     link.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.5 3.5A11.8 11.8 0 0 0 2 17.7L.5 23.5l6-1.6A11.8 11.8 0 0 0 20.5 3.5ZM12 21a9.7 9.7 0 0 1-5-1.4l-.4-.2-3.5.9 1-3.4-.3-.5A9.7 9.7 0 1 1 12 21Zm5.3-7.3c-.3-.1-1.6-.8-1.9-.9s-.4-.1-.6.2-.7.9-.9 1.1-.3.2-.6.1a7.9 7.9 0 0 1-2.3-1.4 8.6 8.6 0 0 1-1.6-2c-.2-.3 0-.4.1-.6l.4-.4.3-.5c.1-.2 0-.4 0-.5l-.9-2.1c-.2-.5-.5-.4-.6-.4h-.5c-.2 0-.5.1-.7.3s-.9.9-.9 2.2 1 2.5 1.1 2.7a10.8 10.8 0 0 0 4.1 3.6c.6.3 1 .4 1.4.5.6.2 1.1.2 1.5.1.5-.1 1.6-.7 1.8-1.3s.2-1.2.2-1.3-.2-.2-.5-.3Z"/></svg><span>Report an issue</span>';
     document.body.appendChild(link);
+
+    const saved = window.localStorage.getItem('ramzybalance.whatsappFabPosition');
+    if (saved) {
+      try {
+        const position = JSON.parse(saved);
+        if (Number.isFinite(position.left) && Number.isFinite(position.top)) {
+          link.style.left = `${position.left}px`;
+          link.style.top = `${position.top}px`;
+          link.style.right = 'auto';
+          link.style.bottom = 'auto';
+        }
+      } catch (error) { /* Ignore an invalid saved position. */ }
+    }
+
+    let pointerId = null;
+    let startX = 0;
+    let startY = 0;
+    let startLeft = 0;
+    let startTop = 0;
+    let moved = false;
+    link.addEventListener('pointerdown', (event) => {
+      if (event.button !== undefined && event.button !== 0) return;
+      pointerId = event.pointerId;
+      const rect = link.getBoundingClientRect();
+      startX = event.clientX;
+      startY = event.clientY;
+      startLeft = rect.left;
+      startTop = rect.top;
+      moved = false;
+      link.classList.add('is-dragging');
+      link.setPointerCapture(pointerId);
+    });
+    link.addEventListener('pointermove', (event) => {
+      if (event.pointerId !== pointerId) return;
+      const dx = event.clientX - startX;
+      const dy = event.clientY - startY;
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
+      if (!moved) return;
+      const margin = 10;
+      const left = Math.max(margin, Math.min(window.innerWidth - link.offsetWidth - margin, startLeft + dx));
+      const top = Math.max(margin, Math.min(window.innerHeight - link.offsetHeight - margin, startTop + dy));
+      link.style.left = `${left}px`;
+      link.style.top = `${top}px`;
+      link.style.right = 'auto';
+      link.style.bottom = 'auto';
+    });
+    const finishDrag = (event) => {
+      if (event.pointerId !== pointerId) return;
+      if (moved) {
+        event.preventDefault();
+        const rect = link.getBoundingClientRect();
+        window.localStorage.setItem('ramzybalance.whatsappFabPosition', JSON.stringify({ left: rect.left, top: rect.top }));
+      }
+      link.classList.remove('is-dragging');
+      pointerId = null;
+    };
+    link.addEventListener('pointerup', finishDrag);
+    link.addEventListener('pointercancel', finishDrag);
+    link.addEventListener('click', (event) => {
+      if (moved) {
+        event.preventDefault();
+        moved = false;
+      }
+    });
+    window.addEventListener('resize', () => {
+      if (!link.style.left) return;
+      const rect = link.getBoundingClientRect();
+      const left = Math.max(10, Math.min(window.innerWidth - link.offsetWidth - 10, rect.left));
+      const top = Math.max(10, Math.min(window.innerHeight - link.offsetHeight - 10, rect.top));
+      link.style.left = `${left}px`;
+      link.style.top = `${top}px`;
+    });
   }
 
   document.addEventListener('click', (event) => {

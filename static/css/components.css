@@ -10,10 +10,12 @@
 @keyframes page-loading-book { to { transform: translateY(-5px) rotate(-3deg); } }
 @media (prefers-reduced-motion: reduce) { .page-loading-spinner { animation-duration: 1800ms; } .page-loading-overlay { transition-duration: 0ms; } }
 
-.whatsapp-support-fab { position: fixed; right: 22px; bottom: 22px; z-index: 9999; display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 18px; border: 0; border-radius: 999px; background: #168b50; color: #fff; box-shadow: 0 8px 24px rgba(10, 70, 40, .28); font-size: 14px; font-weight: 700; text-decoration: none; transition: background .16s ease, transform .16s ease, box-shadow .16s ease; }
+.whatsapp-support-fab { position: fixed; right: 22px; bottom: 22px; z-index: 9999; width: 56px; height: 56px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: #168b50; color: #fff; box-shadow: 0 8px 24px rgba(10, 70, 40, .28); text-decoration: none; cursor: grab; touch-action: none; user-select: none; transition: background .16s ease, transform .16s ease, box-shadow .16s ease; }
+.whatsapp-support-fab.is-dragging { cursor: grabbing; transform: scale(1.06); transition: none; }
 .whatsapp-support-fab:hover, .whatsapp-support-fab:focus-visible { background: #0e7542; color: #fff; transform: translateY(-2px); box-shadow: 0 10px 28px rgba(10, 70, 40, .34); }
-.whatsapp-support-fab svg { width: 24px; height: 24px; fill: currentColor; }
-@media (max-width: 520px) { .whatsapp-support-fab { right: 14px; bottom: 14px; min-height: 48px; padding: 0 15px; font-size: 13px; } }
+.whatsapp-support-fab svg { width: 27px; height: 27px; fill: currentColor; }
+.whatsapp-support-fab span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 520px) { .whatsapp-support-fab { right: 14px; bottom: 14px; width: 50px; height: 50px; } }
 
 /* ========================================================================== 
    1. Buttons
