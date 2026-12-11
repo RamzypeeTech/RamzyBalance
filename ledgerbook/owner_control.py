@@ -231,12 +231,17 @@ def platform_debtors(request):
             grouped.append({"organization": organization, "owner_name": organization.owner.get_full_name() or organization.owner.email or organization.owner.username, "customers": organization_customers, "owing_count": sum(row["amount"] > 0 for row in organization_customers), "subtotal": subtotal})
 
     owing_groups = [group for group in grouped if group["owing_count"]]
+    for group in grouped:
+        group["subtotal_display"] = f"{group['subtotal']:,.2f}"
+        for row in group["customers"]:
+            row["amount_display"] = f"{row['amount']:,.2f}"
     summary = {
         "businesses": len(organizations),
         "businesses_with_owing": len(owing_groups),
         "owing_customers": sum(group["owing_count"] for group in owing_groups),
         "total_owed": sum((group["subtotal"] for group in owing_groups), Decimal("0")),
     }
+    summary["total_owed_display"] = f"{summary['total_owed']:,.2f}"
     return render(request, "owner/platform_debtors.html", {
         "groups": grouped,
         "organizations": organizations,

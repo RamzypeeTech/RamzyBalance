@@ -74,7 +74,7 @@ class ProPlanBackendTests(TestCase):
         response = self.client.get("/platform-debtors/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Debtor Person")
-        self.assertContains(response, "234000.00")
+        self.assertContains(response, "234,000.00")
         self.assertContains(response, "Wholesale Test Shop")
 
     def test_business_records_are_not_visible_across_organizations(self):
