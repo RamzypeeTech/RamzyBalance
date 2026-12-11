@@ -23,6 +23,7 @@ if (!document.querySelector('script[data-theme-controller]')) {
   'use strict';
 
   function setLoadingMessage(message) {
+    if (!document.body.classList.contains('auth-page-body')) return;
     const overlay = document.getElementById('page-loading-overlay');
     if (!overlay) return;
     const label = overlay.querySelector('.page-loading-label');

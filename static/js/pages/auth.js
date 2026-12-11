@@ -43,6 +43,19 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
     form.querySelectorAll('.form-error').forEach(el => el.classList.remove('visible'));
   }
 
+  function showAuthLoading(message) {
+    const overlay = document.getElementById('page-loading-overlay');
+    if (!overlay) return;
+    const label = overlay.querySelector('.page-loading-label');
+    if (label) label.textContent = message;
+    overlay.classList.remove('is-hidden');
+  }
+
+  function hideAuthLoading() {
+    const overlay = document.getElementById('page-loading-overlay');
+    if (overlay) overlay.classList.add('is-hidden');
+  }
+
   const isValidEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim());
 
   function mountAuthMobileHamburger() {
@@ -168,6 +181,7 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
             submitBtn.disabled = true;
             submitBtn.innerHTML = '<span>Authenticating Session...</span>';
           }
+          showAuthLoading('Signing you in…');
 
           try {
             const authUser = App.API && App.API.authenticateUser
@@ -192,6 +206,7 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
             }
             window.location.href = nextUrl;
           } catch (authErr) {
+            hideAuthLoading();
             if (submitBtn) {
               submitBtn.disabled = false;
               submitBtn.innerHTML = '<i data-lucide="log-in"></i><span>Sign In to Merchant Ledger</span>';
@@ -442,6 +457,7 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
             submitBtn.disabled = true;
             submitBtn.innerHTML = '<span>Registering Administrator Account...</span>';
           }
+          showAuthLoading('Creating your account…');
 
           try {
             let registrationResult = null;
@@ -462,6 +478,7 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
             }
             window.location.href = 'onboarding.html';
           } catch (regErr) {
+            hideAuthLoading();
             if (submitBtn) {
               submitBtn.disabled = false;
               submitBtn.innerHTML = '<span>Continue to Organization Onboarding</span><i data-lucide="arrow-right"></i>';

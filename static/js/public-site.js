@@ -1,4 +1,26 @@
 document.addEventListener('DOMContentLoaded', () => {
+  const teamDirectory = document.querySelector('[data-team-directory]');
+  if (teamDirectory) {
+    const cards = [...teamDirectory.querySelectorAll('[data-team-category]')];
+    const empty = teamDirectory.querySelector('[data-team-empty]');
+    teamDirectory.querySelectorAll('[data-team-filter]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const category = button.dataset.teamFilter;
+        teamDirectory.querySelectorAll('[data-team-filter]').forEach((item) => {
+          const active = item === button;
+          item.classList.toggle('is-active', active);
+          item.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        let visible = 0;
+        cards.forEach((card) => {
+          const show = category === 'ALL' || card.dataset.teamCategory === category;
+          card.hidden = !show;
+          if (show) visible += 1;
+        });
+        if (empty) empty.hidden = visible !== 0;
+      });
+    });
+  }
   const productVideo = document.querySelector('.product-demo-video');
   if (productVideo) {
     const playlist = [productVideo.dataset.firstVideo, productVideo.dataset.secondVideo].filter(Boolean);
