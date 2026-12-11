@@ -46,6 +46,7 @@ urlpatterns = [
     path("api/subscriptions/trial/activate/", views.subscription_trial_api, name="api-subscription-trial"),
     path("api/subscriptions/checkout/", views.subscription_checkout_api, name="api-subscription-checkout"),
     path("api/subscriptions/verify/<str:reference>/", views.subscription_verify_api, name="api-subscription-verify"),
+    path("api/paystack/callback/", views.paystack_callback, name="paystack-callback"),
     path("api/subscriptions/cancel/", views.subscription_cancel_api, name="api-subscription-cancel"),
     path("api/subscriptions/payment-method/", views.subscription_payment_method_api, name="api-subscription-payment-method"),
     path("api/paystack/webhook/", views.paystack_webhook, name="api-paystack-webhook"),

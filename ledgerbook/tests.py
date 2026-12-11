@@ -1,5 +1,8 @@
 from datetime import timedelta
 from decimal import Decimal
+import hashlib
+import hmac
+import json
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -405,6 +408,15 @@ class ProPlanBackendTests(TestCase):
         self.assertTrue(response.json()["test_mode"])
         self.assertEqual(response.json()["subscription"]["plan_id"], "pro")
         self.assertEqual(response.json()["subscription"]["status"], "active")
+
+    @override_settings(PAYSTACK_SECRET_KEY="paystack-secret", PAYSTACK_WEBHOOK_SECRET="webhook-secret")
+    def test_paystack_webhook_rejects_invalid_signature_and_accepts_valid_event(self):
+        payload = json.dumps({"event": "ping", "data": {}}).encode()
+        invalid = self.client.post("/api/paystack/webhook/", data=payload, content_type="application/json", HTTP_X_PAYSTACK_SIGNATURE="bad")
+        self.assertEqual(invalid.status_code, 401)
+        signature = hmac.new(b"webhook-secret", payload, hashlib.sha512).hexdigest()
+        valid = self.client.post("/api/paystack/webhook/", data=payload, content_type="application/json", HTTP_X_PAYSTACK_SIGNATURE=signature)
+        self.assertEqual(valid.status_code, 200)
 
     def test_pro_reminder_runs_three_days_before_and_sets_due_date_followup(self):
         customer = Customer.objects.create(

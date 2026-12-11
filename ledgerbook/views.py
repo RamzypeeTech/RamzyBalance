@@ -6,6 +6,7 @@ import re
 import secrets
 import hashlib
 import hmac
+import time
 import urllib.error
 import urllib.request
 from datetime import date, datetime, timedelta
@@ -1901,30 +1902,31 @@ def _paystack_plan_code(plan_id):
 
 
 def _verify_and_activate_paystack_record(organization, reference):
-    record = SubscriptionBillingRecord.objects.filter(organization=organization, reference=reference).first()
-    if record is None:
-        raise ValueError("Billing reference was not found.")
-    if record.status == "Successful":
-        return record, _subscription_for(organization)
-    if record.status != "Pending":
-        raise ValueError("This billing request is no longer pending.")
-    transaction_data = _paystack_request(f"/transaction/verify/{reference}")
-    metadata = transaction_data.get("metadata") or {}
-    expected_amount = int(Decimal(str(record.amount)) * 100)
-    if (transaction_data.get("status") != "success" or transaction_data.get("currency") != "NGN"
-            or int(transaction_data.get("amount", 0)) != expected_amount
-            or str(metadata.get("organization_id")) != str(organization.pk)
-            or str(metadata.get("billing_record_id")) != str(record.pk)):
-        raise ValueError("Paystack has not confirmed the correct amount and plan for this business.")
-    from .owner_control import approve_payment_record
-    approved_org, subscription, _ = approve_payment_record(record.pk, None)
-    authorization = transaction_data.get("authorization") or {}
-    customer = transaction_data.get("customer") or {}
-    subscription.paystack_customer_code = customer.get("customer_code", "")[:64]
-    subscription.payment_method = f"Paystack {authorization.get('card_type', 'card')} •••• {authorization.get('last4', '')}"[:160]
-    subscription.auto_renew = bool(authorization.get("reusable"))
-    subscription.save(update_fields=("paystack_customer_code", "payment_method", "auto_renew", "updated_at"))
-    return record, subscription
+    with transaction.atomic():
+        record = SubscriptionBillingRecord.objects.select_for_update().filter(organization=organization, reference=reference).first()
+        if record is None:
+            raise ValueError("Billing reference was not found.")
+        if record.status == "Successful":
+            return record, _subscription_for(organization)
+        if record.status != "Pending":
+            raise ValueError("This billing request is no longer pending.")
+        transaction_data = _paystack_request(f"/transaction/verify/{reference}")
+        metadata = transaction_data.get("metadata") or {}
+        expected_amount = int(Decimal(str(record.amount)) * 100)
+        if (transaction_data.get("status") != "success" or transaction_data.get("currency") != "NGN"
+                or int(transaction_data.get("amount", 0)) != expected_amount
+                or str(metadata.get("organization_id")) != str(organization.pk)
+                or str(metadata.get("billing_record_id")) != str(record.pk)):
+            raise ValueError("Paystack has not confirmed the correct amount and plan for this business.")
+        from .owner_control import approve_payment_record
+        approved_org, subscription, _ = approve_payment_record(record.pk, None)
+        authorization = transaction_data.get("authorization") or {}
+        customer = transaction_data.get("customer") or {}
+        subscription.paystack_customer_code = customer.get("customer_code", "")[:64]
+        subscription.payment_method = f"Paystack {authorization.get('card_type', 'card')} •••• {authorization.get('last4', '')}"[:160]
+        subscription.auto_renew = bool(authorization.get("reusable"))
+        subscription.save(update_fields=("paystack_customer_code", "payment_method", "auto_renew", "updated_at"))
+        return record, subscription
 
 
 def _process_paystack_webhook(event):
@@ -2125,8 +2127,10 @@ def subscription_checkout_api(request):
         checkout = _paystack_request("/transaction/initialize", method="POST", payload={
             "email": organization.owner.email or organization.email,
             "plan": plan_code,
+            "amount": int(Decimal(str(plan["price"])) * 100),
+            "currency": "NGN",
             "reference": reference,
-            "callback_url": _app_absolute_url(request, reverse("subscription")),
+            "callback_url": _app_absolute_url(request, reverse("paystack-callback")),
             "metadata": {"organization_id": organization.pk, "billing_record_id": record.pk, "plan_id": plan["id"]},
         })
     except RuntimeError as exc:
@@ -2158,6 +2162,20 @@ def subscription_verify_api(request, reference):
     return JsonResponse({"verified": record.status == "Successful", "status": record.status,
                          "record": _billing_json(record), "subscription": _subscription_json(organization, subscription),
                          "detail": ""})
+
+
+@require_http_methods(["GET"])
+def paystack_callback(request):
+    """Server-side Paystack return URL; webhook remains the durable confirmation path."""
+    reference = str(request.GET.get("reference") or request.GET.get("trxref") or "").strip()
+    if reference:
+        record = SubscriptionBillingRecord.objects.filter(reference=reference).select_related("organization").first()
+        if record:
+            try:
+                _verify_and_activate_paystack_record(record.organization, reference)
+            except (RuntimeError, ValueError):
+                logger.exception("Paystack callback verification failed for %s", reference)
+    return redirect(f"{reverse('subscription')}?reference={reference}&payment=callback")
 
 
 @login_required
@@ -2216,15 +2234,37 @@ def subscription_payment_method_api(request):
 @csrf_exempt
 @require_http_methods(["POST"])
 def paystack_webhook(request):
-    """Verify Paystack's HMAC signature before processing billing events."""
-    if not settings.PAYSTACK_SECRET_KEY:
+    """Verify Paystack webhook signatures before idempotent event processing."""
+    signing_secret = settings.PAYSTACK_WEBHOOK_SECRET or settings.PAYSTACK_SECRET_KEY
+    if not signing_secret:
         return JsonResponse({"detail": "Paystack webhook is not configured."}, status=503)
-    signature = request.headers.get("x-paystack-signature", "")
-    expected = hmac.new(settings.PAYSTACK_SECRET_KEY.encode(), request.body, hashlib.sha512).hexdigest()
-    if not signature or not hmac.compare_digest(signature, expected):
-        return JsonResponse({"detail": "Invalid Paystack signature."}, status=400)
+    raw_body = request.body
+    legacy_signature = request.headers.get("X-Paystack-Signature", "")
+    modern_signature = request.headers.get("Paystack-Signature", "")
+    valid_signature = False
+    if legacy_signature:
+        expected = hmac.new(signing_secret.encode(), raw_body, hashlib.sha512).hexdigest()
+        valid_signature = hmac.compare_digest(legacy_signature, expected)
+    elif modern_signature:
+        timestamp, supplied = None, modern_signature
+        for part in modern_signature.split(","):
+            key, separator, value = part.partition("=")
+            if separator and key.strip().lower() in {"t", "timestamp"}:
+                timestamp = value.strip()
+            elif separator and key.strip().lower() in {"v1", "signature", "sig"}:
+                supplied = value.strip()
+        signed_payload = f"{timestamp}.{raw_body.decode('utf-8')}".encode() if timestamp else raw_body
+        expected = hmac.new(signing_secret.encode(), signed_payload, hashlib.sha512).hexdigest()
+        valid_signature = bool(supplied) and hmac.compare_digest(supplied, expected)
+        if valid_signature and timestamp:
+            try:
+                valid_signature = abs(int(time.time()) - int(timestamp)) <= settings.PAYSTACK_WEBHOOK_TOLERANCE_SECONDS
+            except ValueError:
+                valid_signature = False
+    if not valid_signature:
+        return JsonResponse({"detail": "Invalid Paystack signature."}, status=401)
     try:
-        event = json.loads(request.body or b"{}")
+        event = json.loads(raw_body or b"{}")
         if not isinstance(event, dict):
             return JsonResponse({"detail": "Invalid event body."}, status=400)
         _process_paystack_webhook(event)
