@@ -12,7 +12,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from .models import Organization, OrganizationNotification, OrganizationSubscription, SubscriptionBillingRecord
+from .models import Customer, LedgerEntry, Organization, OrganizationNotification, OrganizationSubscription, SubscriptionBillingRecord
 
 
 def admin_dashboard_callback(request, context):
@@ -147,6 +147,103 @@ def owner_control_panel(request):
         "status_filter": status_filter,
         "plan_filter": plan_filter,
         "today": timezone.localdate(),
+    })
+
+
+@login_required
+def platform_debtors(request):
+    """Show every onboarded business and its currently owing customers."""
+    if not request.user.is_superuser:
+        return HttpResponseForbidden("Platform owner access is required.")
+
+    organizations = list(Organization.objects.filter(onboarding_complete=True).select_related("owner").order_by("name", "pk"))
+    organization_ids = {organization.pk for organization in organizations}
+    customers = list(
+        Customer.objects.filter(organization_id__in=organization_ids)
+        .select_related("organization", "organization__owner")
+        .order_by("business_name", "pk")
+    )
+    customer_by_id = {customer.pk: customer for customer in customers}
+    balances = {customer.pk: Decimal("0") for customer in customers}
+    last_transactions = {}
+    invoice_rows = {}
+    payments_by_invoice = {}
+
+    entries = LedgerEntry.objects.filter(
+        organization_id__in=organization_ids, status="Posted"
+    ).select_related("customer").order_by("posted_at", "pk")
+    for entry in entries:
+        balances[entry.customer_id] = balances.get(entry.customer_id, Decimal("0")) + entry.debit - entry.credit
+        last_transactions[entry.customer_id] = entry.posted_at
+        if entry.entry_type == LedgerEntry.SALE:
+            details = entry.details if isinstance(entry.details, dict) else {}
+            invoice = details.get("invoice", {}) if isinstance(details.get("invoice", {}), dict) else {}
+            invoice_id = str(invoice.get("id", ""))
+            if invoice_id:
+                invoice_rows[invoice_id] = {
+                    "customer_id": entry.customer_id,
+                    "due_date": entry.due_date,
+                    "amount": entry.debit,
+                }
+        elif entry.entry_type in (LedgerEntry.PAYMENT, LedgerEntry.ADJUSTMENT):
+            details = entry.details if isinstance(entry.details, dict) else {}
+            allocations = details.get("allocations", [])
+            if isinstance(allocations, list):
+                for allocation in allocations:
+                    if isinstance(allocation, dict) and allocation.get("invoiceId"):
+                        key = str(allocation["invoiceId"])
+                        payments_by_invoice[key] = payments_by_invoice.get(key, Decimal("0")) + Decimal(str(allocation.get("amount", 0)))
+
+    due_dates = {}
+    for invoice_id, invoice in invoice_rows.items():
+        remaining = max(Decimal("0"), invoice["amount"] - payments_by_invoice.get(invoice_id, Decimal("0")))
+        if remaining and invoice["due_date"]:
+            current = due_dates.get(invoice["customer_id"])
+            if current is None or invoice["due_date"] < current:
+                due_dates[invoice["customer_id"]] = invoice["due_date"]
+
+    query = request.GET.get("q", "").strip().lower()[:120]
+    organization_filter = request.GET.get("organization", "").strip()
+    owing_only = request.GET.get("owing", "1") != "0"
+    grouped = []
+    for organization in organizations:
+        if organization_filter and str(organization.pk) != organization_filter:
+            continue
+        organization_customers = []
+        for customer in customers:
+            if customer.organization_id != organization.pk:
+                continue
+            amount = max(Decimal("0"), balances.get(customer.pk, Decimal("0")))
+            owner_name = organization.owner.get_full_name() or organization.owner.email or organization.owner.username
+            searchable = " ".join((customer.full_name, customer.business_name, customer.phone, customer.email, organization.name, owner_name)).lower()
+            if query and query not in searchable:
+                continue
+            if amount <= 0:
+                if not owing_only and not query:
+                    organization_customers.append({"customer": customer, "amount": amount, "last_transaction": last_transactions.get(customer.pk), "due_date": due_dates.get(customer.pk)})
+                continue
+            organization_customers.append({"customer": customer, "amount": amount, "last_transaction": last_transactions.get(customer.pk), "due_date": due_dates.get(customer.pk)})
+        if owing_only:
+            organization_customers = [row for row in organization_customers if row["amount"] > 0]
+        organization_customers.sort(key=lambda row: (-row["amount"], row["customer"].business_name.lower()))
+        if organization_customers or (not owing_only and not query):
+            subtotal = sum((row["amount"] for row in organization_customers), Decimal("0"))
+            grouped.append({"organization": organization, "owner_name": organization.owner.get_full_name() or organization.owner.email or organization.owner.username, "customers": organization_customers, "owing_count": sum(row["amount"] > 0 for row in organization_customers), "subtotal": subtotal})
+
+    owing_groups = [group for group in grouped if group["owing_count"]]
+    summary = {
+        "businesses": len(organizations),
+        "businesses_with_owing": len(owing_groups),
+        "owing_customers": sum(group["owing_count"] for group in owing_groups),
+        "total_owed": sum((group["subtotal"] for group in owing_groups), Decimal("0")),
+    }
+    return render(request, "owner/platform_debtors.html", {
+        "groups": grouped,
+        "organizations": organizations,
+        "summary": summary,
+        "q": request.GET.get("q", ""),
+        "organization_filter": organization_filter,
+        "owing_only": owing_only,
     })
 
 

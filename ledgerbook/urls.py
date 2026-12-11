@@ -8,6 +8,7 @@ urlpatterns = [
     path("site/<str:page>/", views.public_site, name="public-page"),
     path("admin/", owner_control.owner_control_panel, name="admin-dashboard"),
     path("owner-control/", owner_control.owner_control_panel, name="owner-control"),
+    path("platform-debtors/", owner_control.platform_debtors, name="platform-debtors"),
     path("owner-control/payments/<int:record_id>/approve/", owner_control.approve_payment, name="owner-approve-payment"),
     path("owner-control/payments/<int:record_id>/reject/", owner_control.reject_payment, name="owner-reject-payment"),
     path("owner-control/businesses/<int:organization_id>/status/", owner_control.toggle_business_status, name="owner-toggle-business"),

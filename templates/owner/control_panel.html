@@ -13,7 +13,7 @@
 <main class="shell">
   <header class="top">
     <div><div class="eyebrow">RamzyBalance · Platform Owner</div><h1>Control room</h1><p>Review subscription requests and manage merchant access.</p></div>
-    <div class="top-actions"><a class="top-link" href="{% url 'admin:index' %}">All platform records</a><a class="top-link" href="/pages/dashboard.html">Merchant site</a><div class="pill">{{ request.user.email|default:request.user.username }}</div></div>
+    <div class="top-actions"><a class="top-link" href="{% url 'platform-debtors' %}">Debtors &amp; owing customers</a><a class="top-link" href="{% url 'admin:index' %}">All platform records</a><a class="top-link" href="/pages/dashboard.html">Merchant site</a><div class="pill">{{ request.user.email|default:request.user.username }}</div></div>
   </header>
 
   {% for message in messages %}<div class="notice {{ message.tags }}">{{ message }}</div>{% endfor %}

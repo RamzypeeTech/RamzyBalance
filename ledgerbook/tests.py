@@ -56,6 +56,27 @@ class ProPlanBackendTests(TestCase):
         self.assertEqual(response.status_code, 200, response.content[:300])
         self.assertContains(response, "RamzyBalance")
 
+    def test_platform_debtors_is_superuser_only_and_groups_outstanding_balances(self):
+        customer = Customer.objects.create(
+            organization=self.organization, full_name="Debtor Person", business_name="Debtor Person",
+            phone="08000000000", email="debtor@example.com", credit_limit=Decimal("100000"),
+        )
+        from .models import LedgerEntry
+        LedgerEntry.objects.create(
+            organization=self.organization, customer=customer, reference="INV-PLATFORM-1",
+            entry_type=LedgerEntry.SALE, debit=Decimal("234000"), due_date=timezone.localdate(),
+            details={"invoice": {"id": "INV-PLATFORM-1"}},
+        )
+        self.assertEqual(self.client.get("/platform-debtors/").status_code, 403)
+        self.owner.is_superuser = True
+        self.owner.is_staff = True
+        self.owner.save(update_fields=("is_superuser", "is_staff"))
+        response = self.client.get("/platform-debtors/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Debtor Person")
+        self.assertContains(response, "234000.00")
+        self.assertContains(response, "Wholesale Test Shop")
+
     def test_business_records_are_not_visible_across_organizations(self):
         User = get_user_model()
         other_owner = User.objects.create_user(
