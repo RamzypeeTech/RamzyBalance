@@ -76,7 +76,7 @@ def _send_application_email(subject, body, recipient):
             logger.exception("HTTPS email delivery failed; attempting SMTP fallback.")
     try:
         return send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [recipient], fail_silently=False)
-    except OSError:
+    except Exception:
         logger.exception("SMTP delivery failed; attempting HTTPS email fallback.")
         if not settings.RESEND_API_KEY:
             raise
