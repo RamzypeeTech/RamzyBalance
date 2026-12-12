@@ -426,7 +426,7 @@ window.LedgerApp = window.LedgerApp || {};
           </div>
           <form id="sub-checkout-form" novalidate>
             <div class="modal-body">
-              <div class="alert-banner alert-info mb-4"><i data-lucide="shield-check"></i><div class="alert-content"><div class="alert-title">${testModeAvailable ? 'Local Pro test access · no payment' : 'Secure recurring billing by Paystack'}</div><div class="alert-desc">${testModeAvailable ? 'Developer testing is enabled. This grants Pro features for 30 days, records no revenue, does not save card details, and will not renew.' : 'Your selected plan renews monthly on your card. Cancel renewal from Subscription &amp; Billing at any time. RamzyBalance never stores card details.'}</div></div></div>
+              <div class="alert-banner alert-info mb-4"><i data-lucide="shield-check"></i><div class="alert-content"><div class="alert-title">${testModeAvailable ? 'Local Pro test access · no payment' : 'Secure payment by Paystack'}</div><div class="alert-desc">${testModeAvailable ? 'Developer testing is enabled. This grants Pro features for 30 days, records no revenue, does not save card details, and will not renew.' : 'Pay with a card or choose Paystack bank transfer. Your plan activates only after the payment is verified on the server. Card renewals may be enabled when Paystack returns a reusable authorization.'}</div></div></div>
 
               <div class="verifier-stat-list mb-4">
                 <div class="verifier-stat-row">
@@ -453,6 +453,7 @@ window.LedgerApp = window.LedgerApp || {};
                 </label>
                 <select id="sub-chk-method" class="form-select" required>
                   <option value="${testModeAvailable ? 'Local test access' : 'Card via Paystack'}" selected>${testModeAvailable ? 'No payment · local testing only' : 'Card via Paystack'}</option>
+                  ${!testModeAvailable ? '<option value="Bank transfer via Paystack">Bank transfer via Paystack</option>' : ''}
                 </select>
               </div>
 

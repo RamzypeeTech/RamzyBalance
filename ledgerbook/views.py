@@ -2119,9 +2119,10 @@ def subscription_checkout_api(request):
                                  "detail": f"Local Pro feature access enabled through {expires.isoformat()}; no charge was made."}, status=201)
         return _inventory_error("Paystack keys and the matching monthly plan code must be configured before checkout.", 503)
     reference = "RB-GW-" + secrets.token_hex(8).upper()
+    selected_method = method or "Paystack card or bank transfer"
     record = SubscriptionBillingRecord.objects.create(organization=organization, reference=reference,
         invoice_no="", plan_id=plan["id"], plan_name=plan["name"] + " Plan (Monthly)",
-        amount=plan["price"], method="Paystack card subscription", status="Pending",
+        amount=plan["price"], method=selected_method, status="Pending",
         action_type=action, date=timezone.localdate())
     try:
         checkout = _paystack_request("/transaction/initialize", method="POST", payload={
@@ -2131,6 +2132,7 @@ def subscription_checkout_api(request):
             "currency": "NGN",
             "reference": reference,
             "callback_url": _app_absolute_url(request, reverse("paystack-callback")),
+            "channels": ["card", "bank_transfer"],
             "metadata": {"organization_id": organization.pk, "billing_record_id": record.pk, "plan_id": plan["id"]},
         })
     except RuntimeError as exc:
