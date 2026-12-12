@@ -1,4 +1,16 @@
 document.addEventListener('DOMContentLoaded', () => {
+  const publicNav = document.querySelector('.public-nav');
+  if (publicNav) {
+    const navLinks = publicNav.querySelector('nav');
+    const navActions = publicNav.querySelector('.nav-actions');
+    const toggle = document.createElement('button');
+    toggle.type = 'button'; toggle.className = 'public-menu-toggle'; toggle.setAttribute('aria-expanded', 'false'); toggle.setAttribute('aria-label', 'Open navigation menu'); toggle.innerHTML = '<span></span><span></span><span></span>';
+    publicNav.insertBefore(toggle, navLinks);
+    const closeMenu = () => { publicNav.classList.remove('is-menu-open'); toggle.setAttribute('aria-expanded', 'false'); toggle.setAttribute('aria-label', 'Open navigation menu'); };
+    toggle.addEventListener('click', () => { const open = publicNav.classList.toggle('is-menu-open'); toggle.setAttribute('aria-expanded', String(open)); toggle.setAttribute('aria-label', open ? 'Close navigation menu' : 'Open navigation menu'); });
+    [navLinks, navActions].forEach((group) => group && group.addEventListener('click', (event) => { if (event.target.closest('a')) closeMenu(); }));
+    window.addEventListener('resize', () => { if (window.innerWidth > 760) closeMenu(); });
+  }
   if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const revealItems = document.querySelectorAll('main > section:not(#product-demo):not(#dashboard-video)');
     const revealObserver = new IntersectionObserver((entries, observer) => {
