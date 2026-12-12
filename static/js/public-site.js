@@ -42,6 +42,21 @@ document.addEventListener('DOMContentLoaded', () => {
       productVideo.play().catch(() => {});
     });
   }
+  const preview = document.querySelector('#dashboard-preview');
+  if (preview && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const formatNaira = (amount) => `₦${Math.round(amount).toLocaleString('en-NG')}`;
+    const ranges = { collections: [760000, 980000], expenses: [160000, 310000], outstanding: [280000, 470000] };
+    const updatePreview = () => {
+      Object.entries(ranges).forEach(([name, [min, max]]) => {
+        const field = preview.querySelector(`[data-preview-metric="${name}"]`);
+        if (field) field.textContent = formatNaira(min + Math.random() * (max - min));
+      });
+      preview.querySelectorAll('[data-preview-chart] > div').forEach((bar) => {
+        bar.style.height = `${28 + Math.random() * 68}%`;
+      });
+    };
+    window.setInterval(updatePreview, 2600);
+  }
   const player = document.querySelector('[data-demo-player]');
   if (!player) return;
   const steps = [
