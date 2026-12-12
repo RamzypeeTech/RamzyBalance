@@ -1,5 +1,6 @@
 @import url("live-motion.css");
 @import url("home-video-showcase.css");
+@import url("responsive-polish.css");
 .scroll-reveal{opacity:0;transform:translateY(24px);transition:opacity .7s ease,transform .7s ease}.scroll-reveal.is-visible{opacity:1;transform:none}@media(prefers-reduced-motion:reduce){.scroll-reveal{opacity:1;transform:none;transition:none}}
 .feature-marquee-top{background:transparent!important;backdrop-filter:none}
 .hero h1{color:var(--color-primary)}.hero-title-accent{color:var(--color-accent)}
