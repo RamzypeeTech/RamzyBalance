@@ -1,3 +1,5 @@
 @import url("live-motion.css");
 .scroll-reveal{opacity:0;transform:translateY(24px);transition:opacity .7s ease,transform .7s ease}.scroll-reveal.is-visible{opacity:1;transform:none}@media(prefers-reduced-motion:reduce){.scroll-reveal{opacity:1;transform:none;transition:none}}
 .feature-marquee-top{background:transparent!important;backdrop-filter:none}
+.hero h1{color:var(--color-primary)}.hero-title-accent{color:var(--color-accent)}
+.metric-float{animation:dashboard-float 4.8s ease-in-out infinite}.metric-float strong{color:var(--color-primary)}.metric-collections{animation-delay:-1.2s}.metric-expenses{animation-delay:-2.4s}.metric-outstanding{animation-delay:-3.6s}.metric-outstanding strong,.metric-outstanding small{color:#c43d4b}.metric-outstanding{border:1px solid rgba(196,61,75,.22);background:rgba(196,61,75,.06)!important}@keyframes dashboard-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}@media(prefers-reduced-motion:reduce){.metric-float{animation:none}}
