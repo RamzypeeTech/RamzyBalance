@@ -2131,7 +2131,7 @@ def subscription_checkout_api(request):
             "amount": int(Decimal(str(plan["price"])) * 100),
             "currency": "NGN",
             "reference": reference,
-            "callback_url": _app_absolute_url(request, reverse("paystack-callback")),
+            "callback_url": settings.PAYSTACK_CALLBACK_URL or _app_absolute_url(request, reverse("paystack-callback")),
             "channels": ["card", "bank_transfer"],
             "metadata": {"organization_id": organization.pk, "billing_record_id": record.pk, "plan_id": plan["id"]},
         })
