@@ -1,4 +1,15 @@
 document.addEventListener('DOMContentLoaded', () => {
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const revealItems = document.querySelectorAll('main > section:not(#product-demo):not(#dashboard-video)');
+    const revealObserver = new IntersectionObserver((entries, observer) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add('is-visible');
+        observer.unobserve(entry.target);
+      });
+    }, { threshold: 0.08 });
+    revealItems.forEach((item) => { item.classList.add('scroll-reveal'); revealObserver.observe(item); });
+  }
   const teamDirectory = document.querySelector('[data-team-directory]');
   if (teamDirectory) {
     const cards = [...teamDirectory.querySelectorAll('[data-team-category]')];
