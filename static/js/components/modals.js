@@ -461,7 +461,7 @@ window.LedgerApp = window.LedgerApp || {};
                 <label class="flex items-start gap-2 text-xs font-medium" style="cursor:pointer;">
                   <input type="checkbox" id="sub-chk-authorize" checked style="margin-top:2px; width:16px; height:16px; accent-color:var(--color-secondary);" required />
                   <span>
-                    ${testModeAvailable ? 'I understand this is temporary developer test access with no charge or auto-renewal.' : `I authorize Paystack to charge ${Utils.formatCurrency(targetPlan.price, 'NGN')} monthly for the <strong>${Utils.escapeHtml(targetPlan.name)} Plan</strong> until I cancel. The first charge happens at checkout.`}
+                    ${testModeAvailable ? 'I understand this is temporary developer test access with no charge or auto-renewal.' : `I authorize Paystack to process ${Utils.formatCurrency(targetPlan.price, 'NGN')} for the <strong>${Utils.escapeHtml(targetPlan.name)} Plan</strong>. Card checkout supports Visa, Mastercard, and Verve; bank transfer is also available. Card renewal is enabled only when Paystack returns a reusable authorization.`}
                   </span>
                 </label>
               </div>
