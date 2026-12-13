@@ -11,6 +11,14 @@ document.addEventListener('DOMContentLoaded', () => {
     [navLinks, navActions].forEach((group) => group && group.addEventListener('click', (event) => { if (event.target.closest('a')) closeMenu(); }));
     window.addEventListener('resize', () => { if (window.innerWidth > 760) closeMenu(); });
   }
+  const contactError = document.querySelector('.contact-form .form-error');
+  if (contactError && !contactError.querySelector('.contact-fallback-link')) {
+    const fallback = document.createElement('a');
+    fallback.className = 'contact-fallback-link';
+    fallback.href = 'mailto:ramzypeewebsolutions@gmail.com?subject=RamzyBalance%20support%20request';
+    fallback.textContent = ' Email support directly';
+    contactError.appendChild(fallback);
+  }
   if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const revealItems = document.querySelectorAll('main > section:not(#product-demo):not(#dashboard-video)');
     const revealObserver = new IntersectionObserver((entries, observer) => {
