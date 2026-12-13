@@ -2712,9 +2712,7 @@ def _customer_balance(customer, today=None):
     reversed_payments = sum((e.debit for e in entries if e.entry_type == LedgerEntry.ADJUSTMENT and e.details.get("direction") == "DEBIT_INCREASE_DEBT"), Decimal("0"))
     payments = max(Decimal("0"), payments - reversed_payments)
     balance = max(Decimal("0"), sum((e.debit - e.credit for e in entries), Decimal("0")))
-    grace_days = int((customer.organization.app_settings or {}).get("gracePeriodDays", 3))
-    overdue_cutoff = today - timedelta(days=grace_days)
-    overdue = sum((Decimal(str(invoice["remainingBalance"])) for invoice in _invoice_summaries(customer.organization, customer.pk) if invoice.get("dueDate") and invoice["dueDate"] < overdue_cutoff.isoformat()), Decimal("0"))
+    overdue = sum((Decimal(str(invoice["remainingBalance"])) for invoice in _invoice_summaries(customer.organization, customer.pk) if invoice.get("dueDate") and invoice["dueDate"] < today.isoformat()), Decimal("0"))
     overdue = min(balance, overdue)
     if customer.is_suspended:
         status = "Suspended"
@@ -2869,8 +2867,7 @@ def _invoice_summaries(organization, customer_id=None):
             continue
         paid = min(entry.debit, max(Decimal("0"), paid_by_invoice.get(str(invoice_id), Decimal("0"))))
         remaining = max(Decimal("0"), entry.debit - paid)
-        grace_days = int((organization.app_settings or {}).get("gracePeriodDays", 3))
-        is_overdue = bool(remaining and entry.due_date and entry.due_date < timezone.localdate() - timedelta(days=grace_days))
+        is_overdue = bool(remaining and entry.due_date and entry.due_date < timezone.localdate())
         invoice.update({"customerId": str(entry.customer_id), "customerName": entry.customer.business_name, "owingSince": timezone.localtime(entry.posted_at).isoformat(), "totalAmount": float(entry.debit), "amountPaid": float(paid), "remainingBalance": float(remaining), "status": "Paid" if remaining == 0 else "Overdue" if is_overdue else "Partially Paid" if paid else "Unpaid"})
         invoices.append(invoice)
     return invoices
@@ -2878,9 +2875,6 @@ def _invoice_summaries(organization, customer_id=None):
 
 def _send_customer_email(customer, subject, body):
     if not customer.email:
-        return False
-    if settings.EMAIL_BACKEND == "django.core.mail.backends.console.EmailBackend":
-        logger.warning("Customer email not delivered to %s because EMAIL_BACKEND is the console backend.", customer.email)
         return False
     try:
         return _send_application_email(subject, body, customer.email) == 1
