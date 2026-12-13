@@ -124,8 +124,9 @@ class Command(BaseCommand):
                     failed += 1
 
             # Keep retrying missed completed-payment thank-yous for all plans. Only
-            # recurring debt reminders are restricted to currently active Pro.
-            if subscription.plan_id != "pro" or subscription.status != "active":
+            # Send configured customer reminders for every organization with an
+            # active/trialing workspace; subscription billing is separate.
+            if subscription.status not in {"active", "trialing"}:
                 continue
 
             email_enabled = settings_data.get("emailNotifications", True)

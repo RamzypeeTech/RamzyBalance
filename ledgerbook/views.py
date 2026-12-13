@@ -747,7 +747,9 @@ def dashboard_api(request):
         row = customer_totals.setdefault(entry.customer_id, {"balance": Decimal("0"), "overdue": Decimal("0")})
         row["balance"] += entry.debit - entry.credit
     grace_days = int((organization.app_settings or {}).get("gracePeriodDays", 3))
-    overdue_cutoff = today - timedelta(days=grace_days)
+    # A customer becomes overdue immediately after the invoice due date.
+    # gracePeriodDays controls reminders/credit policy, not dashboard visibility.
+    overdue_cutoff = today
     for invoice in _invoice_summaries(organization):
         if invoice.get("dueDate") and invoice["dueDate"] < overdue_cutoff.isoformat() and invoice.get("remainingBalance", 0) > 0:
             customer_totals.setdefault(int(invoice["customerId"]), {"balance": Decimal("0"), "overdue": Decimal("0")})["overdue"] += Decimal(str(invoice["remainingBalance"]))
@@ -2086,7 +2088,7 @@ def subscription_checkout_api(request):
     if plan is None or action not in {"subscribe", "upgrade", "downgrade", "renew"} or len(method) > 160:
         return _inventory_error("Choose a valid plan, billing action, and payment channel.")
     plan_code = _paystack_plan_code(plan["id"])
-    if not settings.PAYSTACK_SECRET_KEY or not plan_code:
+    if not settings.PAYSTACK_SECRET_KEY:
         if settings.ALLOW_TEST_SUBSCRIPTIONS and plan["id"] == "pro":
             today = timezone.localdate()
             expires = today + timedelta(days=30)
@@ -2117,7 +2119,7 @@ def subscription_checkout_api(request):
             return JsonResponse({"test_mode": True, "status": "Test", "reference": reference,
                                  "subscription": _subscription_json(organization, subscription),
                                  "detail": f"Local Pro feature access enabled through {expires.isoformat()}; no charge was made."}, status=201)
-        return _inventory_error("Paystack keys and the matching monthly plan code must be configured before checkout.", 503)
+        return _inventory_error("Paystack is not configured. Add PAYSTACK_SECRET_KEY in Railway before checkout.", 503)
     reference = "RB-GW-" + secrets.token_hex(8).upper()
     selected_method = method or "Paystack card or bank transfer"
     record = SubscriptionBillingRecord.objects.create(organization=organization, reference=reference,
@@ -2125,7 +2127,7 @@ def subscription_checkout_api(request):
         amount=plan["price"], method=selected_method, status="Pending",
         action_type=action, date=timezone.localdate())
     try:
-        checkout = _paystack_request("/transaction/initialize", method="POST", payload={
+        checkout_payload = {
             "email": organization.owner.email or organization.email,
             "plan": plan_code,
             "amount": int(Decimal(str(plan["price"])) * 100),
@@ -2134,7 +2136,10 @@ def subscription_checkout_api(request):
             "callback_url": settings.PAYSTACK_CALLBACK_URL or _app_absolute_url(request, reverse("paystack-callback")),
             "channels": ["card", "bank_transfer"],
             "metadata": {"organization_id": organization.pk, "billing_record_id": record.pk, "plan_id": plan["id"]},
-        })
+        }
+        if plan_code:
+            checkout_payload["plan"] = plan_code
+        checkout = _paystack_request("/transaction/initialize", method="POST", payload=checkout_payload)
     except RuntimeError as exc:
         record.status = "Failed"
         record.save(update_fields=["status"])
