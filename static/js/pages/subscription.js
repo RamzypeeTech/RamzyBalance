@@ -447,7 +447,7 @@ window.LedgerApp.Pages = window.LedgerApp.Pages || {};
             </div>
             <div>
               <div class="font-semibold text-sm text-primary">${Utils.escapeHtml(sub.payment_method || 'No Payment Method Saved')}</div>
-              <div class="text-xs text-secondary">Saved billing channel preference. Payment details are not collected by this app until a provider is connected.</div>
+              <div class="text-xs text-secondary">${sub.auto_renew ? 'Paystack monthly auto-debit is enabled. You can turn it off with Stop Monthly Renewal.' : 'Auto-debit is off. Choose Card via Paystack during your next payment to authorize monthly renewal; bank transfer is one-time.'}</div>
             </div>
           </div>
           <button type="button" class="btn btn-sm btn-secondary" id="sub-btn-update-payment" ${!canManage ? 'disabled' : ''}>

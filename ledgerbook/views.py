@@ -2142,7 +2142,7 @@ def subscription_checkout_api(request):
             "channels": ["card", "bank_transfer"],
             "metadata": {"organization_id": organization.pk, "billing_record_id": record.pk, "plan_id": plan["id"]},
         }
-        if plan_code:
+        if plan_code and "transfer" not in method.lower():
             checkout_payload["plan"] = plan_code
         checkout = _paystack_request("/transaction/initialize", method="POST", payload=checkout_payload)
     except RuntimeError as exc:
