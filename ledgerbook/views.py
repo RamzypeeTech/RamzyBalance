@@ -1886,13 +1886,19 @@ def _paystack_request(path, method="GET", payload=None):
     body = json.dumps(payload).encode() if payload is not None else None
     request = urllib.request.Request(
         "https://api.paystack.co" + path, data=body, method=method,
-        headers={"Authorization": f"Bearer {settings.PAYSTACK_SECRET_KEY}", "Content-Type": "application/json"},
+        headers={"Authorization": f"Bearer {settings.PAYSTACK_SECRET_KEY}", "Content-Type": "application/json", "Accept": "application/json", "User-Agent": "RamzyBalance/1.0"},
     )
     try:
         with urllib.request.urlopen(request, timeout=20) as response:
             result = json.loads(response.read().decode())
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:500]
+        logger.error("Paystack API returned HTTP %s for %s: %s", exc.code, path, detail)
+        if exc.code in {401, 403}:
+            raise RuntimeError("Paystack rejected the configured secret key. Check that the Railway key is correct and matches the test/live environment.") from exc
+        raise RuntimeError("Paystack rejected the checkout request. Check the plan, amount, currency, and enabled payment channels.") from exc
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-        logger.exception("Paystack API request failed")
+        logger.exception("Paystack API request failed for %s", path)
         raise RuntimeError("Could not reach Paystack. Try again shortly.") from exc
     if not result.get("status"):
         raise RuntimeError("Paystack could not complete this request.")
@@ -2129,7 +2135,6 @@ def subscription_checkout_api(request):
     try:
         checkout_payload = {
             "email": organization.owner.email or organization.email,
-            "plan": plan_code,
             "amount": int(Decimal(str(plan["price"])) * 100),
             "currency": "NGN",
             "reference": reference,
