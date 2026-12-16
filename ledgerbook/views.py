@@ -2102,6 +2102,11 @@ def subscription_checkout_api(request):
     if plan is None or action not in {"subscribe", "upgrade", "downgrade", "renew"} or len(method) > 160:
         return _inventory_error("Choose a valid plan, billing action, and payment channel.")
     plan_code = _paystack_plan_code(plan["id"])
+    if not plan_code:
+        return _inventory_error(
+            f"Paystack plan code for the {plan['name']} plan is not configured. Add PAYSTACK_{plan['id'].upper()}_PLAN_CODE in Railway.",
+            503,
+        )
     if not settings.PAYSTACK_SECRET_KEY:
         if settings.ALLOW_TEST_SUBSCRIPTIONS and plan["id"] == "pro":
             today = timezone.localdate()
@@ -2144,14 +2149,16 @@ def subscription_checkout_api(request):
         checkout_payload = {
             "email": organization.owner.email or organization.email,
             "amount": int(Decimal(str(plan["price"])) * 100),
-            "currency": "NGN",
+            "currency": plan.get("currency", "NGN"),
             "reference": reference,
             "callback_url": settings.PAYSTACK_CALLBACK_URL or _app_absolute_url(request, reverse("paystack-callback")),
-            "channels": ["card", "bank_transfer"],
             "metadata": {"organization_id": organization.pk, "billing_record_id": record.pk, "plan_id": plan["id"]},
+            # Let Paystack select the payment channels enabled on the
+            # merchant account. Hard-coding bank_transfer caused initialization
+            # to fail for accounts where that channel was not enabled, and a
+            # recurring plan must remain attached for automatic renewal.
+            "plan": plan_code,
         }
-        if plan_code and "transfer" not in method.lower():
-            checkout_payload["plan"] = plan_code
         checkout = _paystack_request("/transaction/initialize", method="POST", payload=checkout_payload)
     except RuntimeError as exc:
         record.status = "Failed"
