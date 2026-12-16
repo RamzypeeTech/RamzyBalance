@@ -1899,6 +1899,12 @@ def _paystack_request(path, method="GET", payload=None):
     secret_key = str(settings.PAYSTACK_SECRET_KEY or "").strip()
     if not secret_key:
         raise RuntimeError("Paystack is not configured. Add PAYSTACK_SECRET_KEY to the environment.")
+    key_mode = (
+        "live" if secret_key.startswith("sk_live_")
+        else "test" if secret_key.startswith("sk_test_")
+        else "unknown"
+    )
+    logger.info("Paystack request endpoint=%s key_mode=%s", path, key_mode)
     safe_payload = dict(payload or {})
     body = json.dumps(payload).encode() if payload is not None else None
     request = urllib.request.Request(
