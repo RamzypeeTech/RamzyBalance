@@ -280,11 +280,12 @@ def register_api(request):
         errors["terms_accepted"] = ["Accept the terms to create an account."]
 
     User = get_user_model()
-    if email and User.objects.filter(email__iexact=email).exists():
+    email_already_registered = bool(email and User.objects.filter(email__iexact=email).exists())
+    if email_already_registered:
         errors["email"] = ["An account with this email address already exists. Sign in or use another email."]
     if errors:
         response = JsonResponse(errors, status=400)
-        if email and User.objects.filter(email__iexact=email).exists():
+        if email_already_registered:
             _remember_account_browser(request, response)
         return response
 
@@ -306,9 +307,20 @@ def register_api(request):
                 terms_accepted_at=timezone.now(),
             )
     except IntegrityError:
+        # A concurrent request can still win the uniqueness race, but an
+        # organization constraint or another database problem must not be
+        # misreported as an email collision.  The old broad catch made every
+        # failed registration look like an already-registered account.
+        if User.objects.filter(email__iexact=email).exists():
+            response = JsonResponse(
+                {"email": ["An account with this email address already exists. Sign in or use another email."]},
+                status=400,
+            )
+            return _remember_account_browser(request, response)
+        logger.exception("Registration database error for a new account")
         return JsonResponse(
-            {"email": ["An account with this email address already exists. Sign in or use another email."]},
-            status=400,
+            {"detail": "We could not create the account right now. Please try again in a moment."},
+            status=500,
         )
 
     welcome_email_status = "failed"
