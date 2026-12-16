@@ -1896,19 +1896,21 @@ def _billing_json(record):
 
 
 def _paystack_request(path, method="GET", payload=None):
-    if not settings.PAYSTACK_SECRET_KEY:
+    secret_key = str(settings.PAYSTACK_SECRET_KEY or "").strip()
+    if not secret_key:
         raise RuntimeError("Paystack is not configured. Add PAYSTACK_SECRET_KEY to the environment.")
+    safe_payload = dict(payload or {})
     body = json.dumps(payload).encode() if payload is not None else None
     request = urllib.request.Request(
         "https://api.paystack.co" + path, data=body, method=method,
-        headers={"Authorization": f"Bearer {settings.PAYSTACK_SECRET_KEY}", "Content-Type": "application/json", "Accept": "application/json", "User-Agent": "RamzyBalance/1.0"},
+        headers={"Authorization": f"Bearer {secret_key}", "Content-Type": "application/json", "Accept": "application/json", "User-Agent": "RamzyBalance/1.0"},
     )
     try:
         with urllib.request.urlopen(request, timeout=20) as response:
             result = json.loads(response.read().decode())
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")[:500]
-        logger.error("Paystack API returned HTTP %s for %s: %s", exc.code, path, detail)
+        logger.error("Paystack API returned HTTP %s for %s payload=%s: %s", exc.code, path, safe_payload, detail)
         try:
             provider_message = str(json.loads(detail).get("message", "")).strip()
         except (TypeError, ValueError):
@@ -2187,7 +2189,14 @@ def subscription_checkout_api(request):
             # a one-time checkout so payment can still complete. The webhook
             # will only enable auto-renew when Paystack supplies a real
             # subscription code.
-            if exc.status_code in {400, 422} and checkout_payload.get("plan"):
+            logger.warning(
+                "Paystack checkout failed organization=%s plan=%s plan_code=%s key_mode=%s status=%s provider_message=%s",
+                organization.pk, plan["id"], plan_code,
+                "live" if str(settings.PAYSTACK_SECRET_KEY or "").strip().startswith("sk_live_")
+                else "test" if str(settings.PAYSTACK_SECRET_KEY or "").strip().startswith("sk_test_") else "unknown",
+                exc.status_code, exc.provider_message,
+            )
+            if exc.status_code in {400, 404, 422} and checkout_payload.get("plan"):
                 fallback_payload = dict(checkout_payload)
                 fallback_payload.pop("plan", None)
                 logger.warning("Paystack rejected recurring plan initialization; retrying one-time checkout for billing record %s", record.pk)
