@@ -280,7 +280,15 @@ def register_api(request):
         errors["terms_accepted"] = ["Accept the terms to create an account."]
 
     User = get_user_model()
-    email_already_registered = bool(email and User.objects.filter(email__iexact=email).exists())
+    existing_user = User.objects.filter(email__iexact=email).first() if email else None
+    # A request can time out after the auth user is created but before its
+    # organization is created. Treat that orphaned row as an incomplete
+    # registration that can be resumed, rather than showing a false duplicate
+    # error on the next attempt.
+    incomplete_registration = bool(
+        existing_user and not Organization.objects.filter(owner=existing_user).exists()
+    )
+    email_already_registered = bool(existing_user and not incomplete_registration)
     if email_already_registered:
         errors["email"] = ["An account with this email address already exists. Sign in or use another email."]
     if errors:
@@ -292,13 +300,22 @@ def register_api(request):
     first_name, _, last_name = owner_name.partition(" ")
     try:
         with transaction.atomic():
-            user = User.objects.create_user(
-                username=email,
-                email=email,
-                password=password,
-                first_name=first_name,
-                last_name=last_name,
-            )
+            if existing_user and incomplete_registration:
+                user = existing_user
+                user.username = email
+                user.email = email
+                user.first_name = first_name
+                user.last_name = last_name
+                user.set_password(password)
+                user.save(update_fields=["username", "email", "first_name", "last_name", "password"])
+            else:
+                user = User.objects.create_user(
+                    username=email,
+                    email=email,
+                    password=password,
+                    first_name=first_name,
+                    last_name=last_name,
+                )
             organization = Organization.objects.create(
                 owner=user,
                 name=organization_name,
