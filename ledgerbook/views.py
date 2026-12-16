@@ -44,9 +44,10 @@ logger = logging.getLogger(__name__)
 
 
 class PaystackRequestError(RuntimeError):
-    def __init__(self, message, status_code=None):
+    def __init__(self, message, status_code=None, provider_message=""):
         super().__init__(message)
         self.status_code = status_code
+        self.provider_message = provider_message
 
 
 def _send_resend_email(subject, body, recipient):
@@ -1908,9 +1909,13 @@ def _paystack_request(path, method="GET", payload=None):
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")[:500]
         logger.error("Paystack API returned HTTP %s for %s: %s", exc.code, path, detail)
+        try:
+            provider_message = str(json.loads(detail).get("message", "")).strip()
+        except (TypeError, ValueError):
+            provider_message = ""
         if exc.code in {401, 403}:
-            raise PaystackRequestError("Paystack rejected the configured secret key. Check that the Railway key is correct and matches the test/live environment.", exc.code) from exc
-        raise PaystackRequestError("Paystack rejected the checkout request. Check the plan, amount, currency, and enabled payment channels.", exc.code) from exc
+            raise PaystackRequestError("Paystack rejected the configured secret key. Check that the Railway key is correct and matches the test/live environment.", exc.code, provider_message) from exc
+        raise PaystackRequestError("Paystack rejected the checkout request. Check the plan, amount, currency, and enabled payment channels.", exc.code, provider_message) from exc
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
         logger.exception("Paystack API request failed for %s", path)
         raise PaystackRequestError("Could not reach Paystack. Try again shortly.") from exc
@@ -1920,7 +1925,7 @@ def _paystack_request(path, method="GET", payload=None):
 
 
 def _paystack_plan_code(plan_id):
-    return {"basic": settings.PAYSTACK_BASIC_PLAN_CODE, "pro": settings.PAYSTACK_PRO_PLAN_CODE}.get(plan_id, "")
+    return str({"basic": settings.PAYSTACK_BASIC_PLAN_CODE, "pro": settings.PAYSTACK_PRO_PLAN_CODE}.get(plan_id, "") or "").strip()
 
 
 def _verify_and_activate_paystack_record(organization, reference):
@@ -2113,6 +2118,14 @@ def subscription_checkout_api(request):
             f"Paystack plan code for the {plan['name']} plan is not configured. Add PAYSTACK_{plan['id'].upper()}_PLAN_CODE in Railway.",
             503,
         )
+    customer_email = str(organization.owner.email or organization.email or "").strip().lower()
+    try:
+        validate_email(customer_email)
+    except ValidationError:
+        return _inventory_error("A valid organization owner email is required before checkout.", 400)
+    amount_kobo = int(Decimal(str(plan["price"])) * Decimal("100"))
+    if amount_kobo <= 0 or Decimal(str(plan["price"])) != Decimal(str(plan["price"])).quantize(Decimal("0.01")):
+        return _inventory_error("The selected plan has an invalid NGN amount.", 400)
     if not settings.PAYSTACK_SECRET_KEY:
         if settings.ALLOW_TEST_SUBSCRIPTIONS and plan["id"] == "pro":
             today = timezone.localdate()
@@ -2153,9 +2166,9 @@ def subscription_checkout_api(request):
         action_type=action, date=timezone.localdate())
     try:
         checkout_payload = {
-            "email": organization.owner.email or organization.email,
-            "amount": int(Decimal(str(plan["price"])) * 100),
-            "currency": plan.get("currency", "NGN"),
+            "email": customer_email,
+            "amount": amount_kobo,
+            "currency": "NGN",
             "reference": reference,
             "callback_url": settings.PAYSTACK_CALLBACK_URL or _app_absolute_url(request, reverse("paystack-callback")),
             "metadata": {"organization_id": organization.pk, "billing_record_id": record.pk, "plan_id": plan["id"]},
@@ -2184,7 +2197,8 @@ def subscription_checkout_api(request):
     except PaystackRequestError as exc:
         record.status = "Failed"
         record.save(update_fields=["status"])
-        return _inventory_error(str(exc), 503)
+        provider_detail = f" Paystack says: {exc.provider_message}" if exc.provider_message else ""
+        return _inventory_error(f"{exc}{provider_detail}", 503)
     return JsonResponse({"reference": record.reference, "organization_id": organization.pk,
         "organization_name": organization.name, "plan_id": plan["id"], "plan_name": plan["name"],
         "amount": plan["price"], "currency": "NGN", "payment_method": record.method,
@@ -2283,17 +2297,18 @@ def subscription_payment_method_api(request):
 @require_http_methods(["POST"])
 def paystack_webhook(request):
     """Verify Paystack webhook signatures before idempotent event processing."""
-    signing_secret = settings.PAYSTACK_WEBHOOK_SECRET or settings.PAYSTACK_SECRET_KEY
-    if not signing_secret:
+    if not settings.PAYSTACK_WEBHOOK_SECRET and not settings.PAYSTACK_SECRET_KEY:
         return JsonResponse({"detail": "Paystack webhook is not configured."}, status=503)
     raw_body = request.body
     legacy_signature = request.headers.get("X-Paystack-Signature", "")
     modern_signature = request.headers.get("Paystack-Signature", "")
     valid_signature = False
     if legacy_signature:
-        expected = hmac.new(signing_secret.encode(), raw_body, hashlib.sha512).hexdigest()
+        expected = hmac.new(settings.PAYSTACK_SECRET_KEY.encode(), raw_body, hashlib.sha512).hexdigest()
         valid_signature = hmac.compare_digest(legacy_signature, expected)
     elif modern_signature:
+        if not settings.PAYSTACK_WEBHOOK_SECRET:
+            return JsonResponse({"detail": "Paystack webhook signature secret is not configured."}, status=503)
         timestamp, supplied = None, modern_signature
         for part in modern_signature.split(","):
             key, separator, value = part.partition("=")
@@ -2302,7 +2317,7 @@ def paystack_webhook(request):
             elif separator and key.strip().lower() in {"v1", "signature", "sig"}:
                 supplied = value.strip()
         signed_payload = f"{timestamp}.{raw_body.decode('utf-8')}".encode() if timestamp else raw_body
-        expected = hmac.new(signing_secret.encode(), signed_payload, hashlib.sha512).hexdigest()
+        expected = hmac.new(settings.PAYSTACK_WEBHOOK_SECRET.encode(), signed_payload, hashlib.sha512).hexdigest()
         valid_signature = bool(supplied) and hmac.compare_digest(supplied, expected)
         if valid_signature and timestamp:
             try:
