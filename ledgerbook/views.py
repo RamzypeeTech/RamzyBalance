@@ -323,33 +323,12 @@ def register_api(request):
             status=500,
         )
 
-    welcome_email_status = "failed"
-    try:
-        login_url = _app_absolute_url(request, reverse("login"))
-        welcome_sent = send_mail(
-            "Welcome to RamzyBalance",
-            (
-                f"Hello {owner_name},\n\n"
-                f"Welcome to RamzyBalance. Your administrator account for {organization_name} has been created.\n\n"
-                f"Sign in here: {login_url}\n\n"
-                "You can continue setting up your organization after signing in. "
-                "If you did not create this account, please contact support.\n\n"
-                "RamzyBalance Support"
-            ),
-            settings.DEFAULT_FROM_EMAIL,
-            [user.email],
-            fail_silently=False,
-        )
-        if welcome_sent:
-            welcome_email_status = (
-                "console"
-                if settings.EMAIL_BACKEND == "django.core.mail.backends.console.EmailBackend"
-                else "sent"
-            )
-        else:
-            logger.error("Mail backend accepted no welcome email for newly registered user %s", user.pk)
-    except Exception:
-        logger.exception("Welcome email could not be sent for newly registered user %s", user.pk)
+    # Do not make account creation wait for SMTP/HTTPS mail delivery.  Railway
+    # can take longer than the browser request timeout to connect to a mail
+    # provider; the old synchronous send caused the client to retry, after the
+    # account had already been created, producing a misleading duplicate-email
+    # error.  Password recovery continues to send through its own flow.
+    welcome_email_status = "not_sent"
 
     auth_login(request, user)
     response = JsonResponse(
