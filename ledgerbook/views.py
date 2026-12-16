@@ -43,6 +43,12 @@ from .models import (AuditEvent, Customer, Expense, InventoryLocation, Inventory
 logger = logging.getLogger(__name__)
 
 
+class PaystackRequestError(RuntimeError):
+    def __init__(self, message, status_code=None):
+        super().__init__(message)
+        self.status_code = status_code
+
+
 def _send_resend_email(subject, body, recipient):
     payload = json.dumps({"from": settings.RESEND_FROM_EMAIL, "to": [recipient], "subject": subject, "text": body}).encode()
     request = urllib.request.Request(
@@ -1903,11 +1909,11 @@ def _paystack_request(path, method="GET", payload=None):
         detail = exc.read().decode("utf-8", errors="replace")[:500]
         logger.error("Paystack API returned HTTP %s for %s: %s", exc.code, path, detail)
         if exc.code in {401, 403}:
-            raise RuntimeError("Paystack rejected the configured secret key. Check that the Railway key is correct and matches the test/live environment.") from exc
-        raise RuntimeError("Paystack rejected the checkout request. Check the plan, amount, currency, and enabled payment channels.") from exc
+            raise PaystackRequestError("Paystack rejected the configured secret key. Check that the Railway key is correct and matches the test/live environment.", exc.code) from exc
+        raise PaystackRequestError("Paystack rejected the checkout request. Check the plan, amount, currency, and enabled payment channels.", exc.code) from exc
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
         logger.exception("Paystack API request failed for %s", path)
-        raise RuntimeError("Could not reach Paystack. Try again shortly.") from exc
+        raise PaystackRequestError("Could not reach Paystack. Try again shortly.") from exc
     if not result.get("status"):
         raise RuntimeError("Paystack could not complete this request.")
     return result.get("data", {})
@@ -2159,8 +2165,23 @@ def subscription_checkout_api(request):
             # recurring plan must remain attached for automatic renewal.
             "plan": plan_code,
         }
-        checkout = _paystack_request("/transaction/initialize", method="POST", payload=checkout_payload)
-    except RuntimeError as exc:
+        try:
+            checkout = _paystack_request("/transaction/initialize", method="POST", payload=checkout_payload)
+        except PaystackRequestError as exc:
+            # Some Paystack test/live accounts reject a plan when its amount
+            # or currency does not exactly match the dashboard plan, or when
+            # recurring plans are not enabled yet. Retry the same reference as
+            # a one-time checkout so payment can still complete. The webhook
+            # will only enable auto-renew when Paystack supplies a real
+            # subscription code.
+            if exc.status_code in {400, 422} and checkout_payload.get("plan"):
+                fallback_payload = dict(checkout_payload)
+                fallback_payload.pop("plan", None)
+                logger.warning("Paystack rejected recurring plan initialization; retrying one-time checkout for billing record %s", record.pk)
+                checkout = _paystack_request("/transaction/initialize", method="POST", payload=fallback_payload)
+            else:
+                raise
+    except PaystackRequestError as exc:
         record.status = "Failed"
         record.save(update_fields=["status"])
         return _inventory_error(str(exc), 503)
